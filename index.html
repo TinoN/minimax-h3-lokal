@@ -126,8 +126,14 @@ Audio: quiet forest ambience, distant birdsong, the soft crunch of moss under pa
 <li><b>pi-H3:</b> Der Adapter funktioniert nur mit beschnittenen Modellen. Die Vorlage von Lakonik enthält zusätzlich den Node <code>BlockSparseAttention</code>, der Rechenzeit spart, indem er nur einen Teil der Attention berechnet. Seine schnellen Varianten laufen nur auf NVIDIA-Grafikkarten, und die übrige Variante verschlechtert laut Lakonik das Bild. Deshalb lief pi-H3 hier ohne diesen Node, mit normaler Attention; die Zeiten oben gelten dafür.</li>
 </ul>
 
-<h2>Länger als 5 Sekunden?</h2>
-<p>H3 ist laut ComfyUI auf 5 bis 15 s trainiert. Die Rechenzeit wächst stärker als die Länge, weil die Attention quadratisch mit der Zahl der Bildstücke wächst. Grob hochgerechnet aus zwei Messpunkten: 15 s mit Larry etwa 2 h, 30 s am Stück etwa 6 bis 7 h, und das passt dann nicht mehr in 64 GB. Längere Videos setzt man aus mehreren Clips zusammen.</p>
+<h2>Längere Videos: was ginge auf diesem Mac?</h2>
+<p>Gemessen haben wir nur Videos mit 5 s. Für längere Videos gilt:</p>
+<ul>
+<li><b>Das Modell:</b> H3 ist laut ComfyUI auf Videos von 5 bis 15 s trainiert. Längere Videos am Stück liegen außerhalb dessen, was es gelernt hat.</li>
+<li><b>Die Rechenzeit</b> wächst stärker als die Länge: Doppelte Länge kostet mehr als doppelte Zeit, weil jedes Bildstück mit jedem anderen verglichen wird (Attention).</li>
+<li><b>Grob hochgerechnet</b> aus unseren zwei Messpunkten (Kurztest und 5 s), mit Larry bei 864×480: 15 s am Stück etwa 2 h; 30 s am Stück etwa 6 bis 7 h, und dafür reichen 64 GB nicht mehr.</li>
+<li><b>Praktisch</b> setzt man längere Videos aus mehreren Clips zusammen: 30 s aus sechs Clips mit 5 s wären mit Larry etwa 3 h, mit pi-H3 etwa 2 h.</li>
+</ul>
 
 <h2>Grenzen</h2>
 <ul>
