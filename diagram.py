@@ -33,7 +33,7 @@ def svg():
          "<path class='ah' d='M0,0 L10,5 L0,10 z'/></marker></defs>"]
     # Standard
     y = 44
-    s.append("<text class='h' x='29' y='26'>Standard: ein Workflow</text>")
+    s.append("<text class='h' x='29' y='26'>Übliche Vorlage: ein Workflow</text>")
     for i, (a, b) in enumerate([("Prompt", ""), ("Textencoder", "laden (27 GB)"), ("Prompt", "kodieren")]):
         s.append(box(i, y, a, b))
     s.append(box(3, y, "nichts wird", "freigegeben", "warn"))
@@ -63,7 +63,7 @@ def svg():
     for i in range(3, 6):
         s.append(harrow(i, y2))
     s.append(bar(x(4), x(6) + W, y2 + BH + 10, "un", "Hauptmodell 21 GB"))
-    s.append(f"<text class='ok' x='29' y='{y2 + BH + 64}'>Beim Rechnen 40 GB belegt: kein Auslagern, 28 min pro Video (Larry); der zusätzliche Schritt kostet etwa 45 s</text>")
+    s.append(f"<text class='ok' x='29' y='{y2 + BH + 64}'>Beim Rechnen 40 bis 44 GB belegt, kein nennenswertes Auslagern: 28 min pro Video (Larry); der zusätzliche Schritt kostet etwa 45 s</text>")
     s.append("</svg>")
     return "".join(s)
 

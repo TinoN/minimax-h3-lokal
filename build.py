@@ -73,7 +73,8 @@ def video_cell(d, hell):
 def gallery(runs, hell, title, prefixes, prompt_html):
     items = [runs[p] for p in prefixes if p in runs]
     cells = "".join(video_cell(d, hell) for d in items)
-    return f"<section><h3>{esc(title)}</h3><details><summary>Prompt</summary>{prompt_html}</details><div class='grid'>{cells}</div></section>"
+    det = f"<details><summary>Prompt</summary>{prompt_html}</details>" if prompt_html else ""
+    return f"<section><h3>{esc(title)}</h3>{det}<div class='grid'>{cells}</div></section>"
 
 
 def mean(xs):
@@ -106,13 +107,13 @@ def main():
     def ps(kind, s):
         return [f"{kind}_{pre[v]}_{s}" + ("_wdh" if v == "larry" and s == "s42" else "") for v in ORDER]
 
-    galleries = (gallery(runs, hell, "Panda, Seed 42", ps("panda", "s42"), panda_prompt)
-                 + gallery(runs, hell, "Panda, Seed 43", ps("panda", "s43"), panda_prompt)
-                 + gallery(runs, hell, "Panda, Seed 44", ps("panda", "s44"), panda_prompt)
+    galleries = (gallery(runs, hell, "Panda, Seed 42", ps("panda", "s42"), None)
+                 + gallery(runs, hell, "Panda, Seed 43", ps("panda", "s43"), None)
+                 + gallery(runs, hell, "Panda, Seed 44", ps("panda", "s44"), None)
                  + gallery(runs, hell, "MiniMax-Beispielprompt, Seed 0", ps("minimax", "s0"), mm_prompt)
-                 + gallery(runs, hell, "Gleicher Seed zweimal: Larry, Seed 42", ["panda_larry6_s42", "panda_larry6_s42_wdh"], panda_prompt))
+                 + gallery(runs, hell, "Gleicher Seed zweimal: Larry, Seed 42", ["panda_larry6_s42", "panda_larry6_s42_wdh"], None))
 
-    page = TEMPLATE.format(diagram=diagram.svg(), diagram_css=diagram.CSS.replace('{', '{{').replace('}', '}}').format(), timing=timing, bright=bright_rows, galleries=galleries,
+    page = TEMPLATE.format(diagram=diagram.svg(), diagram_css=diagram.CSS.replace('{', '{{').replace('}', '}}').format(), timing=timing, bright=bright_rows, galleries=galleries, panda_prompt=esc(PANDA),
                            n=len(runs), video_note="" if SHOW_VIDEOS else VIDEO_NOTE)
     open(os.path.join(ROOT, "index.html"), "w").write(page)
     print(f"index.html geschrieben, {len(runs)} Läufe, Videos {'eingebunden' if SHOW_VIDEOS else 'als Platzhalter'}")
@@ -167,67 +168,88 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 
 <h2>Kurzfassung</h2>
 <ul>
-<li>MiniMax H3 läuft auf einem Mac Studio M1 Max mit 64 GB über ComfyUI, mit den int8-Dateien von Comfy-Org. Alle {n} Läufe waren erfolgreich.</li>
-<li>Ein Video mit 864×480, 5 s und Ton dauert mit dem Turbo-Adapter pi-H3 etwa 18,5 min, mit dem Grundmodell 80 bis 112 min.</li>
-<li>pi-H3 kommt dem Grundmodell im Aussehen am nächsten. Larry ist schneller als das Grundmodell, aber durchgehend etwa 20 % dunkler.</li>
-<li>Verglichen: das <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">Grundmodell MiniMax H3</a> (als <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8-Version von Comfy-Org</a>) mit 20 und 28 Schritten sowie die Turbo-Adapter <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik) und <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh).</li>
-<li>Zwei Einstellungen sind auf dem Mac entscheidend: <code>--gpu-only</code> und ein <a href="#ablauf">eigener Schritt zum Kodieren des Prompts</a> (siehe <a href="#ablauf">Ablauf</a> und <a href="#fallstricke">Fallstricke</a>).</li>
+<li>Getestet: das <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">Grundmodell MiniMax H3</a> (in der <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8-Version von Comfy-Org</a>) mit 20 und 28 Schritten sowie die beiden Turbo-Adapter <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik, 4 Schritte) und <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh, 6 Schritte).</li>
+<li>H3 läuft auf einem Mac Studio M1 Max mit 64 GB über ComfyUI. Alle {n} Läufe waren erfolgreich.</li>
+<li>Ein Video mit 864×480, 5 s und Ton dauert mit pi-H3 etwa 19 min, mit Larry etwa 28 min und mit dem Grundmodell 81 bis 112 min.</li>
+<li>pi-H3 kommt dem Grundmodell in der Helligkeit am nächsten. Larry ist durchgehend etwa ein Viertel dunkler.</li>
+<li>Auf dem Mac sind zwei Dinge entscheidend: der Startparameter <code>--gpu-only</code> und ein <a href="#ablauf">eigener Schritt zum Kodieren des Prompts</a>.</li>
+</ul>
+
+<h2 id="begriffe">Kurz erklärt</h2>
+<ul>
+<li><b>Schritte:</b> Ein Video entsteht aus Rauschen, das das Modell in mehreren Schritten entfernt. Mehr Schritte kosten mehr Zeit.</li>
+<li><b>Turbo-Adapter:</b> Ein kleiner Zusatz zum Modell, nachtrainiert darauf, mit 4 bis 6 statt 20 bis 28 Schritten auszukommen. pi-H3 und Larry stammen nicht von MiniMax, sondern aus der Community.</li>
+<li><b>Seed:</b> Startzahl für das Zufallsrauschen. Gleicher Seed heißt gleicher Ausgangspunkt; ein anderer Seed ergibt ein anderes Video zum selben Prompt.</li>
+<li><b>Textencoder:</b> Ein eigenes Sprachmodell (Qwen3-VL, 27 GB), das den Prompt in Zahlen übersetzt, bevor das Video berechnet wird.</li>
+<li><b>int8, beschnitten:</b> Die Comfy-Org-Dateien speichern die Gewichte mit 8 Bit statt 16 Bit und ersetzen einen großen Teil der Zeitsteuerung durch eine kleine Tabelle. Beides spart Speicher, ist aber nicht exakt das Original.</li>
 </ul>
 
 <h2>Rechenzeit pro Video</h2>
-<p>864×480, 124 Frames (5 s bei 24 fps), mit Ton; Zeit einschließlich Laden, Prompt und Dekodieren.</p>
+<p>864×480, 124 Frames (5 s bei 24 fps), mit Ton. Die Zeit schließt Laden der Modelle, Kodieren des Prompts und Dekodieren des Videos ein. Je Variante gab es 4 Läufe: 3 Seeds mit dem Panda-Prompt und 1 Lauf mit dem Beispielprompt von MiniMax.</p>
 <table><thead><tr><th>Variante</th><th>Dauer im Mittel</th><th>Läufe</th><th>Speicher von ComfyUI, höchstens</th></tr></thead><tbody>{timing}</tbody></table>
-<p>Die Zeiten schwanken zwischen den Seeds um weniger als eine Minute. Ein Schritt dauert bei dieser Größe etwa 4 min; beim Kurztest mit 608×352 und 2 s waren es 43 s.</p>
+<p>Die Zeiten schwanken je Variante um weniger als 1 min (der MiniMax-Prompt dauert bis zu 3 min länger). Ein Schritt dauert bei dieser Größe in allen Varianten etwa 4 min; beim Kurztest mit 608×352 und 2 s waren es 43 s. Das Grundmodell belegt mehr Speicher als die Turbo-Varianten; die Ursache haben wir nicht untersucht.</p>
 
 <h2>Helligkeit</h2>
-<p>Mittlere Helligkeit aller Bilder eines Videos (0 schwarz, 255 weiß).</p>
+<p>Gemessen haben wir nur die mittlere Helligkeit aller Bilder eines Videos (0 schwarz, 255 weiß); eine Bewertung der Bildqualität ist das nicht.</p>
 <table><thead><tr><th>Variante</th><th>Seed 42</th><th>Seed 43</th><th>Seed 44</th><th>MiniMax-Prompt</th></tr></thead><tbody>{bright}</tbody></table>
 <ul>
-<li>Larry liegt in allen Fällen etwa 15 Punkte unter dem Grundmodell.</li>
-<li>pi-H3 liegt im Mittel etwa 3 Punkte unter dem Grundmodell.</li>
+<li>Larry liegt 15 bis 19 Punkte unter dem Grundmodell, also etwa ein Viertel dunkler, bei jedem Seed und bei beiden Prompts.</li>
+<li>pi-H3 liegt im Mittel 3 Punkte unter dem Grundmodell mit 20 Schritten.</li>
 <li>20 und 28 Schritte unterscheiden sich in der Helligkeit praktisch nicht.</li>
+<li>Unser Eindruck beim Ansehen: pi-H3 wirkt dem Grundmodell am ähnlichsten und liefert für ein Viertel der Rechenzeit ein gutes Ergebnis. Das ist subjektiv und nicht gemessen.</li>
 </ul>
 
 <h2>Videos</h2>
-<p>Gleicher Prompt und gleicher Seed in allen vier Varianten. Der Seed legt das Startrauschen fest; gleicher Seed heißt gleicher Ausgangspunkt, nur die Variante wechselt.</p>
-<p class="note"><b>Zum Ton:</b> In einigen Videos ist etwas zu hören, das wie Sprache klingt, aber keine echten Wörter enthält. Der Panda-Prompt verlangt keine Sprache, nur Waldgeräusche. H3 erzeugt Bild und Ton gemeinsam und wurde vermutlich auch mit vielen Videos trainiert, in denen gesprochen wird. Ohne vorgegebenen Text füllt das Modell den Ton deshalb manchmal mit sprachähnlichen Lauten, die nach Sprache klingen, aber nichts bedeuten. Echte Sprache ist erst zu erwarten, wenn der Prompt den gesprochenen Text vorgibt, wie im Beispielprompt von MiniMax.</p>
+<p>Je Gruppe gleicher Prompt und gleicher Seed, nur die Variante wechselt. Der Panda-Prompt:</p>
+<pre>{panda_prompt}</pre>
+<p class="note"><b>Zum Ton:</b> In einigen Videos ist etwas zu hören, das wie Sprache klingt, aber keine echten Wörter enthält. Der Panda-Prompt verlangt keine Sprache, nur Waldgeräusche. H3 erzeugt Bild und Ton gemeinsam und wurde vermutlich auch mit vielen Videos trainiert, in denen gesprochen wird. Ohne vorgegebenen Text füllt das Modell den Ton deshalb manchmal mit Lauten, die nach Sprache klingen, aber nichts bedeuten. Echte Sprache ist erst zu erwarten, wenn der Prompt den gesprochenen Text vorgibt, wie im Beispielprompt von MiniMax.</p>
 {galleries}
-<p>Der gleiche Seed zweimal ergibt fast dasselbe Video, aber nicht pixelgleich: Die mittlere Abweichung beträgt 9 von 255 je Bildpunkt. Ursachen sind Rundungen auf der Mac-Grafik und das geänderte Verfahren zwischen den beiden Läufen.</p>
+<p>Der gleiche Seed zweimal ergibt fast dasselbe Video, aber nicht pixelgleich: Im Mittel weicht jeder Bildpunkt um 9 von 255 ab. Mögliche Ursachen sind Rundungen auf der Mac-Grafik und das geänderte Verfahren zwischen den beiden Läufen; welche überwiegt, haben wir nicht getrennt.</p>
 
 <h2>Aufbau</h2>
 <table><thead><tr><th>Teil</th><th>Datei</th><th>Quelle</th></tr></thead><tbody>
-<tr><td>Original-Modell (Referenz)</td><td>MiniMax H3, volle Genauigkeit</td><td><a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMaxAI/MiniMax-H3</a></td></tr>
+<tr><td>Original-Modell (zum Vergleich)</td><td>MiniMax H3 in voller Genauigkeit; hier nicht verwendet</td><td><a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMaxAI/MiniMax-H3</a></td></tr>
 <tr><td>Hauptmodell (beschnitten, int8)</td><td><code>minimax_h3_fl2va_pruned_int8_convrot.safetensors</code>, 21 GB</td><td><a href="https://huggingface.co/Comfy-Org/MiniMax-H3">Comfy-Org/MiniMax-H3</a></td></tr>
 <tr><td>Textencoder Qwen3-VL-32B (int8)</td><td><code>qwen3vl_32b_minimax_h3_int8_convrot.safetensors</code>, 27 GB</td><td>Comfy-Org/MiniMax-H3</td></tr>
-<tr><td>Video- und Audio-VAE</td><td><code>minimax_h3_video_vae_fp16</code>, <code>minimax_h3_audio_vae_fp32</code></td><td>Comfy-Org/MiniMax-H3</td></tr>
+<tr><td>Video- und Audio-VAE (Umwandlung in Bild und Ton)</td><td><code>minimax_h3_video_vae_fp16</code>, <code>minimax_h3_audio_vae_fp32</code></td><td>Comfy-Org/MiniMax-H3</td></tr>
 <tr><td>Turbo-Adapter Larry</td><td><code>minimax_h3_turbo_v4_step600_ema.safetensors</code></td><td><a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">larryvrh/MiniMax-H3-Turbo-Lora</a> mit <a href="https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo">ComfyUI-Node</a></td></tr>
 <tr><td>Turbo-Adapter pi-H3</td><td>4-Schritt-Adapter</td><td><a href="https://huggingface.co/Lakonik/pi-H3">Lakonik/pi-H3</a> mit <a href="https://github.com/Lakonik/ComfyUI-piFlow">ComfyUI-piFlow</a></td></tr>
 </tbody></table>
-<p>Software: ComfyUI 0.48 mit PyTorch 2.15 (MPS), Python 3.11. Grundmodell nach der offiziellen ComfyUI-Vorlage (Sampler <code>res_multistep</code>, 20 Schritte); 28 Schritte entsprechen dem Standard der diffusers-Pipeline.</p>
+<p>Software: ComfyUI 0.48 mit PyTorch 2.15 (MPS), Python 3.11, gestartet mit <code>--gpu-only --cache-ram 30</code>. Grundmodell nach der offiziellen ComfyUI-Vorlage, auf die MiniMax verweist (Sampler <code>res_multistep</code>, 20 Schritte); 28 Schritte sind der Standard der diffusers-Pipeline von MiniMax. Turbo-Adapter mit den Einstellungen ihrer Autoren. Der Mac war während der Messungen sonst weitgehend unbelastet.</p>
+<p>Wir haben 864×480 statt der von MiniMax genutzten 768p gewählt, damit ein Lauf in eine Nacht passt; die Rechenzeit wächst mit der Auflösung stark.</p>
 
-<h2 id="ablauf">Ablauf: Standard und unsere Konfiguration</h2>
-<p>Auf dem Mac teilen sich Prozessor und Grafik denselben Speicher. Im Standardablauf bleibt der Textencoder geladen, während das Hauptmodell rechnet. Wir kodieren den Prompt deshalb in einem eigenen Workflow, speichern das Ergebnis, entladen den Textencoder und rechnen erst dann.</p>
+<h2 id="ablauf">Ablauf: ein Workflow oder zwei</h2>
+<p>Auf dem Mac teilen sich Prozessor und Grafik denselben Speicher. Mit der üblichen Vorlage (ein Workflow) bleibt der Textencoder geladen, während das Hauptmodell rechnet. Wir kodieren den Prompt deshalb in einem eigenen Workflow, speichern das Ergebnis, entladen den Textencoder und rechnen erst dann.</p>
 {diagram}
 
 <h2 id="fallstricke">Fallstricke auf dem Mac</h2>
 <ul>
-<li><b>Textencoder auf dem Prozessor:</b> ComfyUI rechnet den Textencoder auf dem Mac standardmäßig auf dem Prozessor. In int8 dauert ein Prompt dort etwa 100 min, auf der Grafik etwa 8 s. Abhilfe: <code>--gpu-only</code>.</li>
-<li><b>Textencoder bleibt im Speicher:</b> ComfyUI misst die Größe zwischengespeicherter Modelle nur am Arbeitsspeicher des Prozessors. Auf dem Mac liegt alles im gemeinsamen Speicher, daher wird der 27 GB große Textencoder nie freigegeben; mit dem Hauptmodell waren es 59 GB, der Mac lagerte aus, und ein Lauf dauerte 39 statt 28 min. Abhilfe: Prompt in einem eigenen Workflow kodieren und speichern (<code>comfyui-nodes/h3_condcache.py</code>), dann <code>/free</code>, dann rechnen.</li>
-<li><b>GGUF-Dateien:</b> Die GGUF-Dateien von unsloth und leejet sind für stable-diffusion.cpp gebaut und laden nicht mit ComfyUI-GGUF.</li>
+<li><b>Textencoder auf dem Prozessor:</b> ComfyUI rechnet den Textencoder auf dem Mac standardmäßig auf dem Prozessor. In int8 würde ein Prompt dort nach unserer Hochrechnung etwa 100 min dauern. Mit <code>--gpu-only</code> läuft er auf der Grafik; gemessen dauerte das Kodieren dann etwa 45 s, einschließlich Laden.</li>
+<li><b>Textencoder bleibt im Speicher:</b> ComfyUI gibt zwischengespeicherte Modelle nur frei, wenn sie Arbeitsspeicher des Prozessors belegen. Mit <code>--gpu-only</code> liegt der Textencoder auf der Grafik und wird deshalb nicht freigegeben, obwohl es auf dem Mac derselbe Speicher ist. Abhilfe: der <a href="#ablauf">zweistufige Ablauf</a> mit <code>comfyui-nodes/h3_condcache.py</code>.</li>
+<li><b>GGUF-Dateien:</b> Die GGUF-Dateien von unsloth sind für stable-diffusion.cpp gebaut und laden nicht mit ComfyUI-GGUF (getestet). Für die von leejet gilt nach Aufbau dasselbe (nicht getestet).</li>
 <li><b>Larry auf beschnittenen Modellen:</b> Larry wurde auf dem vollen Modell trainiert. Auf dem beschnittenen Modell wirkt er vollständig nur über seinen eigenen ComfyUI-Node.</li>
-<li><b>pi-H3:</b> Der Adapter funktioniert nur mit beschnittenen Modellen. Die Vorlage von Lakonik enthält zusätzlich den Node <code>BlockSparseAttention</code>, der Rechenzeit spart, indem er nur einen Teil der Attention berechnet. Seine schnellen Varianten laufen nur auf NVIDIA-Grafikkarten, und die übrige Variante verschlechtert laut Lakonik das Bild. Deshalb lief pi-H3 hier ohne diesen Node, mit normaler Attention. Die Zeiten oben gelten dafür.</li>
+<li><b>pi-H3:</b> Der Adapter funktioniert nur mit beschnittenen Modellen. Die Vorlage von Lakonik enthält zusätzlich den Node <code>BlockSparseAttention</code>, der Rechenzeit spart, indem er nur einen Teil der Attention berechnet. Seine schnellen Varianten laufen nur auf NVIDIA-Grafikkarten, und die übrige Variante verschlechtert laut Lakonik das Bild. Deshalb lief pi-H3 hier ohne diesen Node, mit normaler Attention; die Zeiten oben gelten dafür.</li>
 </ul>
 
 <h2>Länger als 5 Sekunden?</h2>
-<p>H3 ist auf 5 bis 15 s trainiert. Die Rechenzeit wächst stärker als die Länge, weil die Attention quadratisch mit der Zahl der Bildstücke wächst. Grob hochgerechnet aus zwei Messpunkten: 15 s mit Larry etwa 2 h, 30 s am Stück etwa 6 bis 7 h, und das passt dann nicht mehr in 64 GB. Längere Videos setzt man aus mehreren Clips zusammen.</p>
+<p>H3 ist laut ComfyUI auf 5 bis 15 s trainiert. Die Rechenzeit wächst stärker als die Länge, weil die Attention quadratisch mit der Zahl der Bildstücke wächst. Grob hochgerechnet aus zwei Messpunkten: 15 s mit Larry etwa 2 h, 30 s am Stück etwa 6 bis 7 h, und das passt dann nicht mehr in 64 GB. Längere Videos setzt man aus mehreren Clips zusammen.</p>
+
+<h2>Grenzen</h2>
+<ul>
+<li>Ein Rechner, zwei Prompts, je Variante 4 Läufe.</li>
+<li>Comfy-Org-Dateien in int8 und beschnitten, nicht das Original in voller Genauigkeit.</li>
+<li>Gemessen sind Zeit, Speicher und Helligkeit; Bildqualität und Ton haben wir nur angesehen und angehört, nicht gemessen.</li>
+<li>Die Zahlen gelten für Dezember 2026; Modelle, Adapter und ComfyUI ändern sich schnell.</li>
+</ul>
 
 <h2>Selbst ausprobieren</h2>
 <ul>
 <li><code>scripts/download.sh</code>: lädt die Dateien und prüft SHA-256.</li>
-<li><code>scripts/comfy.sh</code>: startet ComfyUI mit <code>--gpu-only --cache-ram 30</code> nur auf localhost.</li>
+<li><code>scripts/comfy.sh</code>: startet ComfyUI mit <code>--gpu-only --cache-ram 30</code>, nur auf localhost.</li>
+<li><code>comfyui-nodes/h3_condcache.py</code>: in <code>ComfyUI/custom_nodes/</code> kopieren; nötig für den zweistufigen Ablauf.</li>
 <li><code>scripts/run.py</code>: ein Lauf über die ComfyUI-API (<code>--mode base|larry|pi</code>), misst Zeit, Speicher und Swap.</li>
 <li><code>scripts/run_all.sh</code>: die ganze Messreihe.</li>
-<li><code>workflows/</code>: Workflows zum Importieren in ComfyUI.</li>
+<li><code>workflows/</code>: Workflows zum Importieren in ComfyUI (ein Workflow, ohne den zweistufigen Ablauf).</li>
 <li><code>data/runs.jsonl</code>: alle Messwerte.</li>
 </ul>
 
