@@ -2,8 +2,9 @@
 
 index.html = Englisch (Standard), de.html = Deutsch; Texte in templates/, gemeinsamer Kopf in templates/head.html.
 
-Aufruf: python3 build.py            Videos als Platzhalter (bis zur Freigabe durch MiniMax)
-        python3 build.py --videos   Vorschau mit Videos aus videos/ (vorschau.html, vorschau-de.html; nicht im Repo)
+Aufruf: python3 build.py             index.html und de.html, Videos als Platzhalter (bis zur Freigabe durch MiniMax)
+        python3 build.py --videos    index.html und de.html mit Videos aus videos/ (nach der Freigabe)
+        python3 build.py --vorschau  vorschau.html und vorschau-de.html mit Videos (lokale Vorschau, nicht im Repo)
 """
 
 import html
@@ -16,7 +17,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 import diagram  # noqa: E402
 
-SHOW_VIDEOS = "--videos" in sys.argv
+PREVIEW = "--vorschau" in sys.argv
+SHOW_VIDEOS = PREVIEW or "--videos" in sys.argv
 ORDER = ["pi", "larry", "base20", "base28"]
 PRE = {"pi": "pi4", "larry": "larry6", "base20": "base20", "base28": "base28"}
 URL = {"base": "https://huggingface.co/MiniMaxAI/MiniMax-H3", "larry": "https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora",
@@ -150,7 +152,7 @@ def fill(template, values):
 def main():
     runs, hell, qual = load()
     head = open(os.path.join(ROOT, "templates", "head.html")).read()
-    names = {"en": "vorschau.html", "de": "vorschau-de.html"} if SHOW_VIDEOS else {"en": "index.html", "de": "de.html"}
+    names = {"en": "vorschau.html", "de": "vorschau-de.html"} if PREVIEW else {"en": "index.html", "de": "de.html"}
     for lang, other in (("en", "de"), ("de", "en")):
         body = open(os.path.join(ROOT, "templates", f"{lang}.html")).read()
         values = {
