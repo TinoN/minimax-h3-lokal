@@ -190,6 +190,7 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 
 <h2>Videos</h2>
 <p>Gleicher Prompt und gleicher Seed in allen vier Varianten. Der Seed legt das Startrauschen fest; gleicher Seed heißt gleicher Ausgangspunkt, nur die Variante wechselt.</p>
+<p class="note"><b>Zum Ton:</b> In einigen Videos ist etwas zu hören, das wie Sprache klingt, aber keine echten Wörter enthält. Der Panda-Prompt verlangt keine Sprache, nur Waldgeräusche. H3 erzeugt Bild und Ton gemeinsam und wurde vermutlich auch mit vielen Videos trainiert, in denen gesprochen wird. Ohne vorgegebenen Text füllt das Modell den Ton deshalb manchmal mit sprachähnlichen Lauten, die nach Sprache klingen, aber nichts bedeuten. Echte Sprache ist erst zu erwarten, wenn der Prompt den gesprochenen Text vorgibt, wie im Beispielprompt von MiniMax.</p>
 {galleries}
 <p>Der gleiche Seed zweimal ergibt fast dasselbe Video, aber nicht pixelgleich: Die mittlere Abweichung beträgt 9 von 255 je Bildpunkt. Ursachen sind Rundungen auf der Mac-Grafik und das geänderte Verfahren zwischen den beiden Läufen.</p>
 
