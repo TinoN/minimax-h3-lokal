@@ -240,12 +240,13 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <li><b>Praktisch</b> setzt man längere Videos aus mehreren Clips zusammen: 30 s aus sechs Clips mit 5 s wären mit Larry etwa 3 h, mit pi-H3 etwa 2 h.</li>
 </ul>
 
-<h2>Grenzen</h2>
+<h2>Was diese Messung nicht zeigt</h2>
+<p>Die Ergebnisse sind ein erster Eindruck, kein umfassender Vergleich. Wer sie nutzt, sollte vier Dinge wissen:</p>
 <ul>
-<li>Ein Rechner, zwei Prompts, je Variante 4 Läufe.</li>
-<li>Comfy-Org-Dateien in int8 und beschnitten, nicht das Original in voller Genauigkeit.</li>
-<li>Gemessen sind Zeit, Speicher und Helligkeit; Bildqualität und Ton haben wir nur angesehen und angehört, nicht gemessen.</li>
-<li>Die Zahlen gelten für Dezember 2026; Modelle, Adapter und ComfyUI ändern sich schnell.</li>
+<li><b>Wenig Material:</b> Wir haben einen einzigen Mac, zwei Prompts und je Variante vier Videos. Mit anderen Motiven, etwa Personen, Text im Bild oder schnellen Bewegungen, können die Varianten anders abschneiden.</li>
+<li><b>Nicht das Original-Modell:</b> Alle Videos stammen aus der verkleinerten Fassung von Comfy-Org (8 Bit, beschnitten). Das Original in voller Genauigkeit passt nicht in 64 GB; es könnte bessere Bilder liefern.</li>
+<li><b>Qualität nicht gemessen:</b> Zahlen gibt es nur für Zeit, Speicher und Helligkeit. Ob ein Video scharf, flüssig und stimmig ist und ob der Ton passt, haben wir nur angesehen und angehört. Andere Betrachter können das anders beurteilen.</li>
+<li><b>Stand Dezember 2026:</b> Modelle, Adapter und ComfyUI werden laufend verbessert. Neuere Versionen können schneller sein oder die hier beschriebenen Fallstricke beheben.</li>
 </ul>
 
 <h2>Selbst ausprobieren</h2>
