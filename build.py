@@ -168,6 +168,10 @@ code{{background:var(--soft);padding:.1rem .3rem;border-radius:4px}}
 a{{color:var(--acc)}}
 ul{{padding-left:1.2rem}}
 footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid var(--line);padding-top:1rem}}
+.toc{{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:.3rem .9rem;padding:.6rem 0;margin:1rem 0 0;background:var(--bg);border-bottom:1px solid var(--line);font-size:.92rem}}
+.toc a{{text-decoration:none;white-space:nowrap}} .toc a:hover{{text-decoration:underline}}
+h2{{scroll-margin-top:4.5rem}}
+.toc + h2{{border-top:0;margin-top:1.5rem}}
 {diagram_css}</style>
 </head>
 <body>
@@ -175,20 +179,22 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <h1>MiniMax H3 lokal auf dem Mac Studio</h1>
 <p class="lead">Text zu Video mit Ton, auf einem Mac Studio M1 Max mit 64 GB, ohne NVIDIA-Grafikkarte: was läuft, wie lange es dauert und worauf man achten muss.</p>
 <p class="ai">Alle Videos auf dieser Seite sind KI-generiert (MiniMax H3).</p>
+<nav class="toc"><a href="#kurz">Kurzfassung</a><a href="#begriffe">Begriffe</a><a href="#videos">Videos</a><a href="#rechenzeit">Rechenzeit</a><a href="#qualitaet">Bild und Ton</a><a href="#laenger">Längere Videos</a><a href="#grenzen">Grenzen</a><a href="#aufbau">Aufbau</a><a href="#ablauf">Ablauf</a><a href="#fallstricke">Fallstricke</a><a href="#selbst">Selbst ausprobieren</a></nav>
+
 {video_note}
 
-<h2>Kurzfassung</h2>
+<h2 id="kurz">Kurzfassung</h2>
 <ul>
 <li>Getestet: das <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">Grundmodell MiniMax H3</a> (in der <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8-Version von Comfy-Org</a>) mit 20 und 28 Schritten sowie die beiden Turbo-Adapter <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik, 4 Schritte) und <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh, 6 Schritte).</li>
 <li>H3 läuft auf einem Mac Studio M1 Max mit 64 GB über ComfyUI. Alle {n} Läufe waren erfolgreich.</li>
 <li>Ein Video mit 864×480, 5 s und Ton dauert mit pi-H3 etwa 19 min, mit Larry etwa 28 min und mit dem Grundmodell 81 bis 112 min.</li>
-<li>pi-H3 kommt dem Grundmodell in der Helligkeit am nächsten. Larry ist durchgehend etwa ein Viertel dunkler (<a href="#qualitaet">Messwerte</a>).</li>
-<li>Gemessen ist pi-H3 am schärfsten, das Grundmodell flackert am wenigsten. Sprachähnliche Lautfetzen ohne echte Wörter kamen in unseren Videos nur mit den Turbo-Adaptern vor (<a href="#qualitaet">Details</a>).</li>
+<li>Bild und Ton (<a href="#qualitaet">Messwerte</a>): pi-H3 kommt dem Grundmodell in der Helligkeit am nächsten und ist am schärfsten; Larry ist durchgehend etwa ein Viertel dunkler. Das Grundmodell flackert am wenigsten. Sprachähnliche Lautfetzen ohne echte Wörter kamen in unseren Videos nur mit den Turbo-Adaptern vor.</li>
 <li>Auf dem Mac sind zwei Dinge entscheidend: der Startparameter <code>--gpu-only</code> und ein <a href="#ablauf">eigener Schritt zum Kodieren des Prompts</a>.</li>
 </ul>
 
-<h2 id="begriffe">Kurz erklärt</h2>
+<h2 id="begriffe">Begriffe kurz erklärt</h2>
 <ul>
+<li><b>ComfyUI:</b> Ein Programm, in dem man die Verarbeitung aus Bausteinen (Nodes) zu einer Kette zusammensetzt, einem Workflow. Bedient wird es im Browser oder, wie hier, per Skript über seine Schnittstelle.</li>
 <li><b>Schritte:</b> Ein Video entsteht aus Rauschen, das das Modell in mehreren Schritten entfernt. Mehr Schritte kosten mehr Zeit.</li>
 <li><b>Turbo-Adapter:</b> Ein kleiner Zusatz zum Modell, nachtrainiert darauf, mit 4 bis 6 statt 20 bis 28 Schritten auszukommen. pi-H3 und Larry stammen nicht von MiniMax, sondern aus der Community.</li>
 <li><b>Seed:</b> Startzahl für das Zufallsrauschen. Gleicher Seed heißt gleicher Ausgangspunkt; ein anderer Seed ergibt ein anderes Video zum selben Prompt.</li>
@@ -196,12 +202,19 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <li><b>int8, beschnitten:</b> Die Comfy-Org-Dateien speichern die Gewichte mit 8 Bit statt 16 Bit und ersetzen einen großen Teil der Zeitsteuerung durch eine kleine Tabelle. Beides spart Speicher, ist aber nicht exakt das Original.</li>
 </ul>
 
-<h2>Rechenzeit pro Video</h2>
+<h2 id="videos">Videos</h2>
+<p>Je Gruppe gleicher Prompt und gleicher Seed, nur die Variante wechselt. Der Panda-Prompt:</p>
+<pre>{panda_prompt}</pre>
+<p class="note"><b>Zum Ton:</b> Manche Videos enthalten Laute, die wie Sprache klingen, aber keine Wörter sind; der Panda-Prompt verlangt keine Sprache. H3 erzeugt Bild und Ton gemeinsam und wurde vermutlich auch mit vielen Videos trainiert, in denen gesprochen wird. Ohne vorgegebenen Text füllt es den Ton deshalb manchmal mit solchen Lauten. Echte Sprache ist erst zu erwarten, wenn der Prompt den gesprochenen Text vorgibt. Messung dazu: <a href="#qualitaet">Bild und Ton</a>.</p>
+{galleries}
+<p>Der gleiche Seed zweimal ergibt fast dasselbe Video, aber nicht pixelgleich: Im Mittel weicht jeder Bildpunkt um 9 von 255 ab. Mögliche Ursachen sind Rundungen auf der Mac-Grafik und der zwischen den beiden Läufen geänderte <a href="#ablauf">Ablauf</a>; welche überwiegt, haben wir nicht getrennt.</p>
+
+<h2 id="rechenzeit">Rechenzeit pro Video</h2>
 <p>864×480, 124 Frames (5 s bei 24 fps), mit Ton. Die Zeit schließt Laden der Modelle, Kodieren des Prompts und Dekodieren des Videos ein. Je Variante gab es 4 Läufe: 3 Seeds mit dem Panda-Prompt und 1 Lauf mit dem Beispielprompt von MiniMax.</p>
 <table><thead><tr><th>Variante</th><th>Dauer im Mittel</th><th>Läufe</th><th>Speicher von ComfyUI, höchstens</th></tr></thead><tbody>{timing}</tbody></table>
 <p>Die Zeiten schwanken je Variante um weniger als 1 min (der MiniMax-Prompt dauert bis zu 3 min länger). Ein Schritt dauert bei dieser Größe in allen Varianten etwa 4 min; beim Kurztest mit 608×352 und 2 s waren es 43 s. Das Grundmodell belegt mehr Speicher als die Turbo-Varianten; die Ursache haben wir nicht untersucht.</p>
 
-<h2 id="qualitaet">Helligkeit, Schärfe, Flüssigkeit und Ton</h2>
+<h2 id="qualitaet">Bild und Ton: Messwerte</h2>
 <p>Einfache Messgrößen, Mittel über die drei Panda-Videos je Variante (Skript <code>scripts/quality.py</code>, Werte je Video in <code>data/qualitaet.json</code>). Die Werte eignen sich zum Vergleich der Varianten untereinander, nicht als absolutes Qualitätsurteil.</p>
 <table><thead><tr><th>Variante</th><th>Helligkeit</th><th>Schärfe</th><th>Bewegung</th><th>Flackern</th><th>Sprünge</th><th>Lautstärke</th><th>sprachähnlicher Ton</th></tr></thead><tbody>{quality}</tbody></table>
 <ul>
@@ -215,14 +228,25 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <li><b>Beim Ansehen und Anhören</b> wirkte pi-H3 dem Grundmodell am ähnlichsten, für ein Viertel der Rechenzeit. Der Ton wirkte bis auf diese Lautfetzen sehr gut, bis hin zu Tritten des Pandas, die zu den Schritten im Bild passen.</li>
 </ul>
 
-<h2>Videos</h2>
-<p>Je Gruppe gleicher Prompt und gleicher Seed, nur die Variante wechselt. Der Panda-Prompt:</p>
-<pre>{panda_prompt}</pre>
-<p class="note"><b>Zum Ton:</b> Manche Videos enthalten Laute, die wie Sprache klingen, aber keine Wörter sind; der Panda-Prompt verlangt keine Sprache. H3 erzeugt Bild und Ton gemeinsam und wurde vermutlich auch mit vielen Videos trainiert, in denen gesprochen wird. Ohne vorgegebenen Text füllt es den Ton deshalb manchmal mit solchen Lauten. Echte Sprache ist erst zu erwarten, wenn der Prompt den gesprochenen Text vorgibt. Messung dazu: <a href="#qualitaet">Schärfe, Flüssigkeit und Ton</a>.</p>
-{galleries}
-<p>Der gleiche Seed zweimal ergibt fast dasselbe Video, aber nicht pixelgleich: Im Mittel weicht jeder Bildpunkt um 9 von 255 ab. Mögliche Ursachen sind Rundungen auf der Mac-Grafik und das geänderte Verfahren zwischen den beiden Läufen; welche überwiegt, haben wir nicht getrennt.</p>
+<h2 id="laenger">Längere Videos: was ginge auf diesem Mac?</h2>
+<p>Gemessen haben wir nur Videos mit 5 s. Für längere Videos gilt:</p>
+<ul>
+<li><b>Das Modell:</b> H3 ist laut ComfyUI auf Videos von 5 bis 15 s trainiert. Längere Videos am Stück liegen außerhalb dessen, was es gelernt hat.</li>
+<li><b>Die Rechenzeit</b> wächst stärker als die Länge: Doppelte Länge kostet mehr als doppelte Zeit, weil jedes Bildstück mit jedem anderen verglichen wird (Attention).</li>
+<li><b>Grob hochgerechnet</b> aus unseren zwei Messpunkten (Kurztest und 5 s), mit Larry bei 864×480: 15 s am Stück etwa 2 h; 30 s am Stück etwa 6 bis 7 h, und dafür reichen 64 GB nicht mehr.</li>
+<li><b>Praktisch</b> setzt man längere Videos aus mehreren Clips zusammen: 30 s aus sechs Clips mit 5 s wären mit Larry etwa 3 h, mit pi-H3 etwa 2 h.</li>
+</ul>
 
-<h2>Aufbau</h2>
+<h2 id="grenzen">Grenzen: was diese Messung nicht zeigt</h2>
+<p>Die Ergebnisse sind ein erster Eindruck, kein umfassender Vergleich. Wer sie nutzt, sollte vier Dinge wissen:</p>
+<ul>
+<li><b>Wenig Material:</b> Wir haben einen einzigen Mac, zwei Prompts und je Variante vier Videos. Mit anderen Motiven, etwa Personen, Text im Bild oder schnellen Bewegungen, können die Varianten anders abschneiden.</li>
+<li><b>Nicht das Original-Modell:</b> Alle Videos stammen aus der verkleinerten Fassung von Comfy-Org (8 Bit, beschnitten). Das Original in voller Genauigkeit passt nicht in 64 GB; es könnte bessere Bilder liefern.</li>
+<li><b>Qualität nur angenähert:</b> Schärfe, Flackern, Lautstärke und Sprache sind einfache Messgrößen. Ob ein Video stimmig aussieht, die Bewegung natürlich wirkt und der Ton zum Bild passt, haben wir nur angesehen und angehört. Andere Betrachter können das anders beurteilen.</li>
+<li><b>Stand Dezember 2026:</b> Modelle, Adapter und ComfyUI werden laufend verbessert. Neuere Versionen können schneller sein oder die hier beschriebenen Fallstricke beheben.</li>
+</ul>
+
+<h2 id="aufbau">Aufbau</h2>
 <table><thead><tr><th>Teil</th><th>Datei</th><th>Quelle</th></tr></thead><tbody>
 <tr><td>Original-Modell (zum Vergleich)</td><td>MiniMax H3 in voller Genauigkeit; hier nicht verwendet</td><td><a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMaxAI/MiniMax-H3</a></td></tr>
 <tr><td>Hauptmodell (beschnitten, int8)</td><td><code>minimax_h3_fl2va_pruned_int8_convrot.safetensors</code>, 21 GB</td><td><a href="https://huggingface.co/Comfy-Org/MiniMax-H3">Comfy-Org/MiniMax-H3</a></td></tr>
@@ -247,25 +271,7 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <li><b>pi-H3:</b> Der Adapter funktioniert nur mit beschnittenen Modellen. Die Vorlage von Lakonik enthält zusätzlich den Node <code>BlockSparseAttention</code>, der Rechenzeit spart, indem er nur einen Teil der Attention berechnet. Seine schnellen Varianten laufen nur auf NVIDIA-Grafikkarten, und die übrige Variante verschlechtert laut Lakonik das Bild. Deshalb lief pi-H3 hier ohne diesen Node, mit normaler Attention; die Zeiten oben gelten dafür.</li>
 </ul>
 
-<h2>Längere Videos: was ginge auf diesem Mac?</h2>
-<p>Gemessen haben wir nur Videos mit 5 s. Für längere Videos gilt:</p>
-<ul>
-<li><b>Das Modell:</b> H3 ist laut ComfyUI auf Videos von 5 bis 15 s trainiert. Längere Videos am Stück liegen außerhalb dessen, was es gelernt hat.</li>
-<li><b>Die Rechenzeit</b> wächst stärker als die Länge: Doppelte Länge kostet mehr als doppelte Zeit, weil jedes Bildstück mit jedem anderen verglichen wird (Attention).</li>
-<li><b>Grob hochgerechnet</b> aus unseren zwei Messpunkten (Kurztest und 5 s), mit Larry bei 864×480: 15 s am Stück etwa 2 h; 30 s am Stück etwa 6 bis 7 h, und dafür reichen 64 GB nicht mehr.</li>
-<li><b>Praktisch</b> setzt man längere Videos aus mehreren Clips zusammen: 30 s aus sechs Clips mit 5 s wären mit Larry etwa 3 h, mit pi-H3 etwa 2 h.</li>
-</ul>
-
-<h2>Was diese Messung nicht zeigt</h2>
-<p>Die Ergebnisse sind ein erster Eindruck, kein umfassender Vergleich. Wer sie nutzt, sollte vier Dinge wissen:</p>
-<ul>
-<li><b>Wenig Material:</b> Wir haben einen einzigen Mac, zwei Prompts und je Variante vier Videos. Mit anderen Motiven, etwa Personen, Text im Bild oder schnellen Bewegungen, können die Varianten anders abschneiden.</li>
-<li><b>Nicht das Original-Modell:</b> Alle Videos stammen aus der verkleinerten Fassung von Comfy-Org (8 Bit, beschnitten). Das Original in voller Genauigkeit passt nicht in 64 GB; es könnte bessere Bilder liefern.</li>
-<li><b>Qualität nur angenähert:</b> Schärfe, Flackern, Lautstärke und Sprache sind einfache Messgrößen. Ob ein Video stimmig aussieht, die Bewegung natürlich wirkt und der Ton zum Bild passt, haben wir nur angesehen und angehört. Andere Betrachter können das anders beurteilen.</li>
-<li><b>Stand Dezember 2026:</b> Modelle, Adapter und ComfyUI werden laufend verbessert. Neuere Versionen können schneller sein oder die hier beschriebenen Fallstricke beheben.</li>
-</ul>
-
-<h2>Selbst ausprobieren</h2>
+<h2 id="selbst">Selbst ausprobieren</h2>
 <ul>
 <li><code>scripts/download.sh</code>: lädt die Dateien und prüft SHA-256.</li>
 <li><code>scripts/comfy.sh</code>: startet ComfyUI mit <code>--gpu-only --cache-ram 30</code>, nur auf localhost.</li>
