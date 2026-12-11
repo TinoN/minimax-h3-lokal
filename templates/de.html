@@ -105,7 +105,7 @@
 <li>Einen Workflow aus <a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/workflows"><code>workflows/</code></a> in ComfyUI ziehen: <code>h3_pi_h3_4_steps.json</code>, <code>h3_larry_6_steps.json</code> oder <code>h3_base_model_20_steps.json</code>.</li>
 <li>Im Node „H3 Prompt (Mac, gibt Textencoder frei)“ den Prompt eintragen und Run klicken.</li>
 </ol>
-<p>Dieser Node ersetzt den <a href="#ablauf">Ablauf mit zwei Workflows</a>: Er lädt den Textencoder, kodiert den Prompt und gibt den Textencoder im selben Workflow wieder frei. Prompts am besten auf Englisch schreiben und gesprochenen Text vorgeben, sonst können Lautfetzen entstehen.</p>
+<p>Dieser Node setzt den <a href="#ablauf">zweistufigen Ablauf</a> in einem einzigen Workflow um: Er lädt den Textencoder, kodiert den Prompt und gibt den Textencoder frei, bevor das Hauptmodell geladen wird. Ein zweiter Workflow und eine Datei dazwischen sind dann nicht mehr nötig. Prompts am besten auf Englisch schreiben und gesprochenen Text vorgeben, sonst können Lautfetzen entstehen.</p>
 <h3>Messungen wiederholen</h3>
 <ul>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/run.py"><code>scripts/run.py</code></a>: ein Lauf über die ComfyUI-API (<code>--mode base|larry|pi</code>), misst Zeit, Speicher und Swap.</li>
