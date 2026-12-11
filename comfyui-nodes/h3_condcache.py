@@ -53,4 +53,58 @@ class H3LoadConditioning:
         return (d["conditioning"], d["latent"])
 
 
-NODE_CLASS_MAPPINGS = {"H3SaveConditioning": H3SaveConditioning, "H3LoadConditioning": H3LoadConditioning}
+def _to_cpu(x):
+    if isinstance(x, torch.Tensor):
+        return x.detach().to("cpu")
+    if isinstance(x, dict):
+        return {k: _to_cpu(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return type(x)(_to_cpu(v) for v in x)
+    return x
+
+
+class H3PromptMac:
+    """Lädt den Textencoder, kodiert den Prompt und gibt den Textencoder sofort wieder frei.
+
+    Ersatz für CLIPLoader + MiniMaxH3ImageToVideo in einem einzigen Workflow: Da der Textencoder nur innerhalb
+    dieses Nodes existiert, landet er nicht im Cache von ComfyUI und belegt beim Rechnen keinen Speicher.
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "clip_name": (folder_paths.get_filename_list("text_encoders"),),
+            "vae": ("VAE",),
+            "prompt": ("STRING", {"multiline": True, "dynamicPrompts": True}),
+            "width": ("INT", {"default": 864, "min": 32, "max": 16384, "step": 32}),
+            "height": ("INT", {"default": 480, "min": 32, "max": 16384, "step": 32}),
+            "length": ("INT", {"default": 124, "min": 5, "max": 3600, "step": 17,
+                               "tooltip": "Frames bei 24 fps (124 = 5 s); trainiert für etwa 124 bis 362"}),
+        }}
+
+    RETURN_TYPES = ("CONDITIONING", "LATENT")
+    RETURN_NAMES = ("positive", "latent")
+    FUNCTION = "encode"
+    CATEGORY = "h3-test"
+
+    def encode(self, clip_name, vae, prompt, width, height, length):
+        import gc
+
+        import comfy.model_management as mm
+        import nodes
+        from comfy_extras.nodes_minimax_h3 import MiniMaxH3ImageToVideo
+
+        clip = nodes.CLIPLoader().load_clip(clip_name, "minimax")[0]
+        out = MiniMaxH3ImageToVideo.execute(clip, vae, prompt, width, height, length)
+        cond, latent = _to_cpu(out.args[0]), _to_cpu(out.args[1])
+        del clip, out
+        gc.collect()
+        mm.cleanup_models_gc()
+        mm.cleanup_models()
+        gc.collect()
+        mm.soft_empty_cache(True)
+        return (cond, latent)
+
+
+NODE_CLASS_MAPPINGS = {"H3SaveConditioning": H3SaveConditioning, "H3LoadConditioning": H3LoadConditioning, "H3PromptMac": H3PromptMac}
+NODE_DISPLAY_NAME_MAPPINGS = {"H3PromptMac": "H3 Prompt (Mac, gibt Textencoder frei)"}

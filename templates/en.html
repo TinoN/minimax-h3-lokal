@@ -84,13 +84,13 @@
 <p>We chose 864×480 instead of the 768p used by MiniMax so that a run fits into one night; run time grows strongly with resolution.</p>
 
 <h2 id="ablauf">Pipeline: one workflow or two</h2>
-<p>On a Mac, CPU and GPU share the same memory. With the usual template (one workflow), the text encoder stays loaded while the main model computes. We therefore encode the prompt in a separate workflow, save the result, unload the text encoder and only then compute the video.</p>
+<p>On a Mac, CPU and GPU share the same memory. With the usual template (one workflow), the text encoder stays loaded while the main model computes. We therefore encode the prompt in a separate workflow, save the result, unload the text encoder and only then compute the video. In the <a href="#selbst">workflows to download</a>, a single node does the same within one workflow.</p>
 {diagram}
 
 <h2 id="fallstricke">Pitfalls on a Mac</h2>
 <ul>
 <li><b>Text encoder on the CPU:</b> on a Mac, ComfyUI runs the text encoder on the CPU by default. In int8, one prompt would take about 100 min there by our extrapolation. With <code>--gpu-only</code> it runs on the GPU; measured, encoding then took about 45 s including loading.</li>
-<li><b>Text encoder stays in memory:</b> ComfyUI only frees cached models when they occupy CPU memory. With <code>--gpu-only</code> the text encoder sits on the GPU and is therefore not freed, even though on a Mac it is the same memory. Fix: the <a href="#ablauf">two-stage pipeline</a> with <code>comfyui-nodes/h3_condcache.py</code>.</li>
+<li><b>Text encoder stays in memory:</b> ComfyUI only frees cached models when they occupy CPU memory. With <code>--gpu-only</code> the text encoder sits on the GPU and is therefore not freed, even though on a Mac it is the same memory. Fix: the <a href="#ablauf">two-stage pipeline</a>, or in a single workflow the node "H3 Prompt (Mac)" from <code>comfyui-nodes/h3_condcache.py</code>.</li>
 <li><b>GGUF files:</b> the GGUF files by unsloth are built for stable-diffusion.cpp and do not load with ComfyUI-GGUF (tested). The same should apply to those by leejet, judging by their structure (not tested).</li>
 <li><b>Larry on pruned models:</b> Larry was trained on the full model. On the pruned model it only takes full effect through its own ComfyUI node.</li>
 <li><b>pi-H3:</b> the adapter only works with pruned models. Lakonik's template also contains the node <code>BlockSparseAttention</code>, which saves time by computing only part of the attention. Its fast variants only run on NVIDIA GPUs, and according to Lakonik the remaining variant degrades the image. We therefore ran pi-H3 without this node, with regular attention; the times above apply to that.</li>
@@ -98,14 +98,20 @@
 
 <h2 id="selbst">Try it yourself</h2>
 <p>Everything is in the repository <a href="https://github.com/TinoN/minimax-h3-lokal">github.com/TinoN/minimax-h3-lokal</a>: <code>git clone https://github.com/TinoN/minimax-h3-lokal.git</code></p>
+<h3>Create your own videos in ComfyUI</h3>
+<ol>
+<li>Install ComfyUI and download the model files (<a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/download.sh"><code>scripts/download.sh</code></a> lists them with their checksums). For pi-H3 and Larry, also install <a href="https://github.com/Lakonik/ComfyUI-piFlow">ComfyUI-piFlow</a> or <a href="https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo">Larry's node</a>.</li>
+<li>Copy <a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/comfyui-nodes/h3_condcache.py"><code>comfyui-nodes/h3_condcache.py</code></a> to <code>ComfyUI/custom_nodes/</code> and start ComfyUI with <code>--gpu-only</code> (<a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/comfy.sh"><code>scripts/comfy.sh</code></a>).</li>
+<li>Drag a workflow from <a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/workflows"><code>workflows/</code></a> into ComfyUI: <code>h3_pi_h3_4_steps.json</code>, <code>h3_larry_6_steps.json</code> or <code>h3_base_model_20_steps.json</code>.</li>
+<li>Enter your prompt in the node "H3 Prompt (Mac, gibt Textencoder frei)" and click Run.</li>
+</ol>
+<p>This node replaces the <a href="#ablauf">two-workflow pipeline</a>: it loads the text encoder, encodes the prompt and frees the encoder within the same workflow. Write prompts in English, and specify any spoken text, otherwise speech-like sounds may appear.</p>
+<h3>Repeat the measurements</h3>
 <ul>
-<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/download.sh"><code>scripts/download.sh</code></a>: downloads the files and checks SHA-256.</li>
-<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/comfy.sh"><code>scripts/comfy.sh</code></a>: starts ComfyUI with <code>--gpu-only --cache-ram 30</code>, on localhost only.</li>
-<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/comfyui-nodes/h3_condcache.py"><code>comfyui-nodes/h3_condcache.py</code></a>: copy into <code>ComfyUI/custom_nodes/</code>; required for the two-stage pipeline.</li>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/run.py"><code>scripts/run.py</code></a>: one run via the ComfyUI API (<code>--mode base|larry|pi</code>), measures time, memory and swap.</li>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/run_all.sh"><code>scripts/run_all.sh</code></a>: the whole measurement series.</li>
-<li><a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/workflows"><code>workflows/</code></a>: workflows to import into ComfyUI (single workflow, without the two-stage pipeline).</li>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/quality.py"><code>scripts/quality.py</code></a>: measures sharpness, smoothness and audio (requires <code>faster-whisper</code>).</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/make_workflows.py"><code>scripts/make_workflows.py</code></a>: generates the workflows in API format.</li>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/data"><code>data/</code></a>: all measurements.</li>
 </ul>
 <p>The scripts and comments in the repository are in German.</p>

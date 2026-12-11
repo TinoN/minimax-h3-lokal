@@ -84,13 +84,13 @@
 <p>Wir haben 864×480 statt der von MiniMax genutzten 768p gewählt, damit ein Lauf in eine Nacht passt; die Rechenzeit wächst mit der Auflösung stark.</p>
 
 <h2 id="ablauf">Ablauf: ein Workflow oder zwei</h2>
-<p>Auf dem Mac teilen sich Prozessor und Grafik denselben Speicher. Mit der üblichen Vorlage (ein Workflow) bleibt der Textencoder geladen, während das Hauptmodell rechnet. Wir kodieren den Prompt deshalb in einem eigenen Workflow, speichern das Ergebnis, entladen den Textencoder und rechnen erst dann.</p>
+<p>Auf dem Mac teilen sich Prozessor und Grafik denselben Speicher. Mit der üblichen Vorlage (ein Workflow) bleibt der Textencoder geladen, während das Hauptmodell rechnet. Wir kodieren den Prompt deshalb in einem eigenen Workflow, speichern das Ergebnis, entladen den Textencoder und rechnen erst dann. In den <a href="#selbst">Workflows zum Herunterladen</a> erledigt das ein einzelner Node im selben Workflow.</p>
 {diagram}
 
 <h2 id="fallstricke">Fallstricke auf dem Mac</h2>
 <ul>
 <li><b>Textencoder auf dem Prozessor:</b> ComfyUI rechnet den Textencoder auf dem Mac standardmäßig auf dem Prozessor. In int8 würde ein Prompt dort nach unserer Hochrechnung etwa 100 min dauern. Mit <code>--gpu-only</code> läuft er auf der Grafik; gemessen dauerte das Kodieren dann etwa 45 s, einschließlich Laden.</li>
-<li><b>Textencoder bleibt im Speicher:</b> ComfyUI gibt zwischengespeicherte Modelle nur frei, wenn sie Arbeitsspeicher des Prozessors belegen. Mit <code>--gpu-only</code> liegt der Textencoder auf der Grafik und wird deshalb nicht freigegeben, obwohl es auf dem Mac derselbe Speicher ist. Abhilfe: der <a href="#ablauf">zweistufige Ablauf</a> mit <code>comfyui-nodes/h3_condcache.py</code>.</li>
+<li><b>Textencoder bleibt im Speicher:</b> ComfyUI gibt zwischengespeicherte Modelle nur frei, wenn sie Arbeitsspeicher des Prozessors belegen. Mit <code>--gpu-only</code> liegt der Textencoder auf der Grafik und wird deshalb nicht freigegeben, obwohl es auf dem Mac derselbe Speicher ist. Abhilfe: der <a href="#ablauf">zweistufige Ablauf</a> oder, in einem einzigen Workflow, der Node „H3 Prompt (Mac)“ aus <code>comfyui-nodes/h3_condcache.py</code>.</li>
 <li><b>GGUF-Dateien:</b> Die GGUF-Dateien von unsloth sind für stable-diffusion.cpp gebaut und laden nicht mit ComfyUI-GGUF (getestet). Für die von leejet gilt nach Aufbau dasselbe (nicht getestet).</li>
 <li><b>Larry auf beschnittenen Modellen:</b> Larry wurde auf dem vollen Modell trainiert. Auf dem beschnittenen Modell wirkt er vollständig nur über seinen eigenen ComfyUI-Node.</li>
 <li><b>pi-H3:</b> Der Adapter funktioniert nur mit beschnittenen Modellen. Die Vorlage von Lakonik enthält zusätzlich den Node <code>BlockSparseAttention</code>, der Rechenzeit spart, indem er nur einen Teil der Attention berechnet. Seine schnellen Varianten laufen nur auf NVIDIA-Grafikkarten, und die übrige Variante verschlechtert laut Lakonik das Bild. Deshalb lief pi-H3 hier ohne diesen Node, mit normaler Attention; die Zeiten oben gelten dafür.</li>
@@ -98,14 +98,20 @@
 
 <h2 id="selbst">Selbst ausprobieren</h2>
 <p>Alles liegt im Repo <a href="https://github.com/TinoN/minimax-h3-lokal">github.com/TinoN/minimax-h3-lokal</a>: <code>git clone https://github.com/TinoN/minimax-h3-lokal.git</code></p>
+<h3>Eigene Videos in ComfyUI erzeugen</h3>
+<ol>
+<li>ComfyUI installieren und die Modelldateien laden (<a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/download.sh"><code>scripts/download.sh</code></a> listet sie mit Prüfsummen). Für pi-H3 und Larry zusätzlich <a href="https://github.com/Lakonik/ComfyUI-piFlow">ComfyUI-piFlow</a> bzw. <a href="https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo">Larrys Node</a> installieren.</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/comfyui-nodes/h3_condcache.py"><code>comfyui-nodes/h3_condcache.py</code></a> nach <code>ComfyUI/custom_nodes/</code> kopieren und ComfyUI mit <code>--gpu-only</code> starten (<a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/comfy.sh"><code>scripts/comfy.sh</code></a>).</li>
+<li>Einen Workflow aus <a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/workflows"><code>workflows/</code></a> in ComfyUI ziehen: <code>h3_pi_h3_4_steps.json</code>, <code>h3_larry_6_steps.json</code> oder <code>h3_base_model_20_steps.json</code>.</li>
+<li>Im Node „H3 Prompt (Mac, gibt Textencoder frei)“ den Prompt eintragen und Run klicken.</li>
+</ol>
+<p>Dieser Node ersetzt den <a href="#ablauf">Ablauf mit zwei Workflows</a>: Er lädt den Textencoder, kodiert den Prompt und gibt den Textencoder im selben Workflow wieder frei. Prompts am besten auf Englisch schreiben und gesprochenen Text vorgeben, sonst können Lautfetzen entstehen.</p>
+<h3>Messungen wiederholen</h3>
 <ul>
-<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/download.sh"><code>scripts/download.sh</code></a>: lädt die Dateien und prüft SHA-256.</li>
-<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/comfy.sh"><code>scripts/comfy.sh</code></a>: startet ComfyUI mit <code>--gpu-only --cache-ram 30</code>, nur auf localhost.</li>
-<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/comfyui-nodes/h3_condcache.py"><code>comfyui-nodes/h3_condcache.py</code></a>: in <code>ComfyUI/custom_nodes/</code> kopieren; nötig für den zweistufigen Ablauf.</li>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/run.py"><code>scripts/run.py</code></a>: ein Lauf über die ComfyUI-API (<code>--mode base|larry|pi</code>), misst Zeit, Speicher und Swap.</li>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/run_all.sh"><code>scripts/run_all.sh</code></a>: die ganze Messreihe.</li>
-<li><a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/workflows"><code>workflows/</code></a>: Workflows zum Importieren in ComfyUI (ein Workflow, ohne den zweistufigen Ablauf).</li>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/quality.py"><code>scripts/quality.py</code></a>: misst Schärfe, Flüssigkeit und Ton (braucht <code>faster-whisper</code>).</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/make_workflows.py"><code>scripts/make_workflows.py</code></a>: erzeugt die Workflows im API-Format.</li>
 <li><a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/data"><code>data/</code></a>: alle Messwerte.</li>
 </ul>
 
