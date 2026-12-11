@@ -48,13 +48,14 @@ QUAL = {}
 SPEECH = 0.5  # Whisper: Wahrscheinlichkeit für Sprache, ab der ein Video als "sprachähnlich" zählt
 
 
-def quality_rows():
+def quality_rows(hell):
     pre = {"pi": "pi4", "larry": "larry6", "base20": "base20", "base28": "base28"}
     rows = ""
     for v in ORDER:
         q = [QUAL[f"panda_{pre[v]}_{s}" + ("_wdh" if v == "larry" and s == "s42" else "")] for s in ("s42", "s43", "s44")]
         sp = sum(1 for x in q if x["sprache_wahrsch"] >= SPEECH)
-        rows += (f"<tr><td>{mode_link(v)}</td><td>{de(mean([x['schaerfe'] for x in q]), 0)}</td>"
+        keys = [f"panda_{pre[v]}_{s}" + ("_wdh" if v == "larry" and s == "s42" else "") for s in ("s42", "s43", "s44")]
+        rows += (f"<tr><td>{mode_link(v)}</td><td>{de(mean([hell[k] for k in keys]))}</td><td>{de(mean([x['schaerfe'] for x in q]), 0)}</td>"
                  f"<td>{de(mean([x['bewegung'] for x in q]))}</td><td>{de(mean([x['flackern'] for x in q]), 2)}</td>"
                  f"<td>{de(max(x['spruenge'] for x in q))}</td><td>{de(mean([x['lautheit_dbfs'] for x in q]))} dB</td>"
                  f"<td>{sp} von 3</td></tr>")
@@ -108,16 +109,7 @@ def main():
         f"<tr><td>{mode_link(v)}</td><td>{de(mean([d['seconds'] for d in by[v]]) / 60)} min</td>"
         f"<td>{len(by[v])}</td><td>{max(d.get('peak_footprint_gb', 0) for d in by[v]):.0f} GB</td></tr>"
         for v in ORDER)
-    seeds = [("Seed 42", "s42"), ("Seed 43", "s43"), ("Seed 44", "s44"), ("MiniMax-Prompt", "s0")]
     pre = {"pi": "pi4", "larry": "larry6", "base20": "base20", "base28": "base28"}
-    bright_rows = ""
-    for v in ORDER:
-        cells = ""
-        for _, s in seeds:
-            p = f"{'minimax' if s == 's0' else 'panda'}_{pre[v]}_{s}" + ("_wdh" if v == "larry" and s == "s42" else "")
-            cells += f"<td>{de(hell.get(p, '-'))}</td>"
-        bright_rows += f"<tr><td>{mode_link(v)}</td>{cells}</tr>"
-
     panda_prompt = f"<pre>{esc(PANDA)}</pre>"
     mm_prompt = (f"<p>Der Beispielprompt von MiniMax (etwa 2.500 Zeichen, Szene mit Raumschiff und gesprochenem Text) steht im "
                  f"<a href='{MINIMAX_PROMPT_URL}'>Modell-Repo von MiniMax</a>. "
@@ -132,7 +124,7 @@ def main():
                  + gallery(runs, hell, "MiniMax-Beispielprompt, Seed 0", ps("minimax", "s0"), mm_prompt)
                  + gallery(runs, hell, "Gleicher Seed zweimal: Larry, Seed 42", ["panda_larry6_s42", "panda_larry6_s42_wdh"], None))
 
-    page = TEMPLATE.format(diagram=diagram.svg(), diagram_css=diagram.CSS.replace('{', '{{').replace('}', '}}').format(), timing=timing, bright=bright_rows, galleries=galleries, panda_prompt=esc(PANDA), quality=quality_rows(),
+    page = TEMPLATE.format(diagram=diagram.svg(), diagram_css=diagram.CSS.replace('{', '{{').replace('}', '}}').format(), timing=timing, galleries=galleries, panda_prompt=esc(PANDA), quality=quality_rows(hell),
                            n=len(runs), video_note="" if SHOW_VIDEOS else VIDEO_NOTE)
     open(os.path.join(ROOT, "index.html"), "w").write(page)
     print(f"index.html geschrieben, {len(runs)} Läufe, Videos {'eingebunden' if SHOW_VIDEOS else 'als Platzhalter'}")
@@ -190,7 +182,7 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <li>Getestet: das <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">Grundmodell MiniMax H3</a> (in der <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8-Version von Comfy-Org</a>) mit 20 und 28 Schritten sowie die beiden Turbo-Adapter <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik, 4 Schritte) und <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh, 6 Schritte).</li>
 <li>H3 läuft auf einem Mac Studio M1 Max mit 64 GB über ComfyUI. Alle {n} Läufe waren erfolgreich.</li>
 <li>Ein Video mit 864×480, 5 s und Ton dauert mit pi-H3 etwa 19 min, mit Larry etwa 28 min und mit dem Grundmodell 81 bis 112 min.</li>
-<li>pi-H3 kommt dem Grundmodell in der Helligkeit am nächsten. Larry ist durchgehend etwa ein Viertel dunkler.</li>
+<li>pi-H3 kommt dem Grundmodell in der Helligkeit am nächsten. Larry ist durchgehend etwa ein Viertel dunkler (<a href="#qualitaet">Messwerte</a>).</li>
 <li>Gemessen ist pi-H3 am schärfsten, das Grundmodell flackert am wenigsten. Sprachähnliche Lautfetzen ohne echte Wörter kamen in unseren Videos nur mit den Turbo-Adaptern vor (<a href="#qualitaet">Details</a>).</li>
 <li>Auf dem Mac sind zwei Dinge entscheidend: der Startparameter <code>--gpu-only</code> und ein <a href="#ablauf">eigener Schritt zum Kodieren des Prompts</a>.</li>
 </ul>
@@ -209,27 +201,18 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <table><thead><tr><th>Variante</th><th>Dauer im Mittel</th><th>Läufe</th><th>Speicher von ComfyUI, höchstens</th></tr></thead><tbody>{timing}</tbody></table>
 <p>Die Zeiten schwanken je Variante um weniger als 1 min (der MiniMax-Prompt dauert bis zu 3 min länger). Ein Schritt dauert bei dieser Größe in allen Varianten etwa 4 min; beim Kurztest mit 608×352 und 2 s waren es 43 s. Das Grundmodell belegt mehr Speicher als die Turbo-Varianten; die Ursache haben wir nicht untersucht.</p>
 
-<h2>Helligkeit</h2>
-<p>Mittlere Helligkeit aller Bilder eines Videos (0 schwarz, 255 weiß).</p>
-<table><thead><tr><th>Variante</th><th>Seed 42</th><th>Seed 43</th><th>Seed 44</th><th>MiniMax-Prompt</th></tr></thead><tbody>{bright}</tbody></table>
+<h2 id="qualitaet">Helligkeit, Schärfe, Flüssigkeit und Ton</h2>
+<p>Einfache Messgrößen, Mittel über die drei Panda-Videos je Variante (Skript <code>scripts/quality.py</code>, Werte je Video in <code>data/qualitaet.json</code>). Die Werte eignen sich zum Vergleich der Varianten untereinander, nicht als absolutes Qualitätsurteil.</p>
+<table><thead><tr><th>Variante</th><th>Helligkeit</th><th>Schärfe</th><th>Bewegung</th><th>Flackern</th><th>Sprünge</th><th>Lautstärke</th><th>sprachähnlicher Ton</th></tr></thead><tbody>{quality}</tbody></table>
 <ul>
-<li>Larry liegt 15 bis 19 Punkte unter dem Grundmodell, also etwa ein Viertel dunkler, bei jedem Seed und bei beiden Prompts.</li>
-<li>pi-H3 liegt im Mittel 3 Punkte unter dem Grundmodell mit 20 Schritten.</li>
-<li>20 und 28 Schritte unterscheiden sich in der Helligkeit praktisch nicht.</li>
-<li>Unser Eindruck beim Ansehen: pi-H3 wirkt dem Grundmodell am ähnlichsten und liefert für ein Viertel der Rechenzeit ein gutes Ergebnis. Das ist subjektiv und nicht gemessen.</li>
-</ul>
-
-<h2 id="qualitaet">Schärfe, Flüssigkeit und Ton</h2>
-<p>Mit einfachen Messgrößen, Mittel über die drei Panda-Videos je Variante (Skript <code>scripts/quality.py</code>, Werte je Video in <code>data/qualitaet.json</code>). Die Werte eignen sich zum Vergleich der Varianten untereinander, nicht als absolutes Qualitätsurteil.</p>
-<table><thead><tr><th>Variante</th><th>Schärfe</th><th>Bewegung</th><th>Flackern</th><th>Sprünge</th><th>Lautstärke</th><th>sprachähnlicher Ton</th></tr></thead><tbody>{quality}</tbody></table>
-<ul>
+<li><b>Helligkeit</b> (Mittel aller Bilder, 0 schwarz bis 255 weiß): Larry liegt 15 bis 19 Punkte unter dem Grundmodell, also etwa ein Viertel dunkler, bei jedem Seed und auch beim MiniMax-Prompt. pi-H3 liegt im Mittel 3 Punkte darunter; 20 und 28 Schritte unterscheiden sich praktisch nicht. Die Werte je Video stehen unter den Videos.</li>
 <li><b>Schärfe</b> (Kantenstärke je Bild, höher = mehr Details): pi-H3 liegt vorn, vor dem Grundmodell mit 28 und 20 Schritten; Larry liegt hinten. Die Unterschiede sind mäßig. Bildrauschen zählt hier ebenfalls als Detail.</li>
 <li><b>Bewegung</b> (mittlere Änderung von Bild zu Bild): Die Turbo-Adapter bewegen sich etwas mehr als das Grundmodell.</li>
 <li><b>Flackern</b> (Helligkeitsschwankung von Bild zu Bild): Das Grundmodell ist am ruhigsten, Larry flackert am meisten, etwa doppelt so stark. Mit unter 1 von 255 sind alle Werte klein.</li>
 <li><b>Sprünge</b> (größte Änderung zwischen zwei Bildern im Verhältnis zur üblichen): Werte um 1,1 bis 1,3 bedeuten keine Ruckler. Beim MiniMax-Prompt liegen sie bei 12 bis 17, weil dieser Prompt Schnitte zwischen Einstellungen vorgibt.</li>
 <li><b>Lautstärke:</b> Das Grundmodell ist am leisesten (etwa −39 dB), pi-H3 am lautesten (etwa −22 dB). Der Prompt verlangt „quiet forest ambience“.</li>
 <li><b>Sprachähnlicher Ton:</b> Die Spracherkennung Whisper hört in 3 der 12 Panda-Videos Sprache, je einmal bei Larry und zweimal bei pi-H3, und schreibt Kunstwörter wie „Asto-wations are the blade“ oder „Histoasian“ auf. Das bestätigt: Es klingt wie Sprache, enthält aber keine Wörter. Im Grundmodell fand Whisper keine Sprache. In den ersten 5 s des MiniMax-Prompts erkannte Whisper ebenfalls keine Sprache.</li>
-<li><b>Beim Ansehen und Anhören</b> wirkte der Ton bis auf diese Lautfetzen sehr gut, bis hin zu Tritten des Pandas, die zu den Schritten im Bild passen.</li>
+<li><b>Beim Ansehen und Anhören</b> wirkte pi-H3 dem Grundmodell am ähnlichsten, für ein Viertel der Rechenzeit. Der Ton wirkte bis auf diese Lautfetzen sehr gut, bis hin zu Tritten des Pandas, die zu den Schritten im Bild passen.</li>
 </ul>
 
 <h2>Videos</h2>
