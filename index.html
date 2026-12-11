@@ -93,7 +93,7 @@ Audio: quiet forest ambience, distant birdsong, the soft crunch of moss under pa
 <li><b>Textencoder bleibt im Speicher:</b> ComfyUI misst die Größe zwischengespeicherter Modelle nur am Arbeitsspeicher des Prozessors. Auf dem Mac liegt alles im gemeinsamen Speicher, daher wird der 27 GB große Textencoder nie freigegeben; mit dem Hauptmodell waren es 59 GB, der Mac lagerte aus, und ein Lauf dauerte 39 statt 28 min. Abhilfe: Prompt in einem eigenen Workflow kodieren und speichern (<code>comfyui-nodes/h3_condcache.py</code>), dann <code>/free</code>, dann rechnen.</li>
 <li><b>GGUF-Dateien:</b> Die GGUF-Dateien von unsloth und leejet sind für stable-diffusion.cpp gebaut und laden nicht mit ComfyUI-GGUF.</li>
 <li><b>Larry auf beschnittenen Modellen:</b> Larry wurde auf dem vollen Modell trainiert. Auf dem beschnittenen Modell wirkt er vollständig nur über seinen eigenen ComfyUI-Node.</li>
-<li><b>pi-H3:</b> Er funktioniert nur mit beschnittenen Modellen. Die schnelle Attention-Variante aus der Vorlage braucht NVIDIA; ohne sie läuft er auf dem Mac.</li>
+<li><b>pi-H3:</b> Der Adapter funktioniert nur mit beschnittenen Modellen. Die Vorlage von Lakonik enthält zusätzlich den Node <code>BlockSparseAttention</code>, der Rechenzeit spart, indem er nur einen Teil der Attention berechnet. Seine schnellen Varianten laufen nur auf NVIDIA-Grafikkarten, und die übrige Variante verschlechtert laut Lakonik das Bild. Deshalb lief pi-H3 hier ohne diesen Node, mit normaler Attention. Die Zeiten oben gelten dafür.</li>
 </ul>
 
 <h2>Länger als 5 Sekunden?</h2>
