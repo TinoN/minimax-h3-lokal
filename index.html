@@ -59,7 +59,7 @@ h2{scroll-margin-top:4.5rem}
 <body>
 <main>
 <h1>MiniMax H3 locally on a Mac Studio</h1>
-<p class="lead">Text to video with audio on a Mac Studio M1 Max with 64 GB, without an NVIDIA GPU: what works, how long it takes and what to watch out for.</p>
+<p class="lead">Text-to-video with audio on a Mac Studio M1 Max with 64 GB, without an NVIDIA GPU: what works, how long it takes and what to watch out for.</p>
 <p class="ai">All videos on this page are AI-generated (MiniMax H3).</p>
 <nav class="toc"><a href="#kurz">Summary</a><a href="#begriffe">Terms</a><a href="#videos">Videos</a><a href="#rechenzeit">Run time</a><a href="#qualitaet">Image and audio</a><a href="#laenger">Longer videos</a><a href="#grenzen">Limitations</a><a href="#aufbau">Setup</a><a href="#ablauf">Pipeline</a><a href="#fallstricke">Pitfalls</a><a href="#selbst">Try it yourself</a><a class="lang" href="de.html" hreflang="de">Deutsch</a></nav>
 
@@ -68,10 +68,10 @@ h2{scroll-margin-top:4.5rem}
 <h2 id="kurz">Summary</h2>
 <ul>
 <li>Tested: the <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMax H3 base model</a> (in the <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8 version by Comfy-Org</a>) with 20 and 28 steps, and the two turbo adapters <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik, 4 steps) and <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh, 6 steps).</li>
-<li>H3 runs on a Mac Studio M1 Max with 64 GB via ComfyUI. All 18 runs succeeded.</li>
+<li>H3 runs on a Mac Studio M1 Max with 64 GB via ComfyUI. All 18 runs succeeded: 16 for the comparison, plus a short test and a first run with the old pipeline.</li>
 <li>A video at 864×480, 5 s with audio takes about 19 min with pi-H3, about 28 min with Larry and 81 to 112 min with the base model.</li>
 <li>Image and audio (<a href="#qualitaet">measurements</a>): pi-H3 comes closest to the base model in brightness and is the sharpest; Larry is consistently about a quarter darker. The base model flickers least. Speech-like sounds without real words occurred in our videos only with the turbo adapters.</li>
-<li>Two things matter on a Mac: the start flag <code>--gpu-only</code> and a <a href="#ablauf">separate step for encoding the prompt</a>.</li>
+<li>Two things matter on a Mac: the launch flag <code>--gpu-only</code> and a <a href="#ablauf">separate step for encoding the prompt</a>.</li>
 </ul>
 
 <h2 id="begriffe">Terms in brief</h2>
@@ -80,12 +80,13 @@ h2{scroll-margin-top:4.5rem}
 <li><b>Steps:</b> A video is created from noise, which the model removes in several steps. More steps take more time.</li>
 <li><b>Turbo adapter:</b> A small add-on to the model, fine-tuned to need 4 to 6 instead of 20 to 28 steps. pi-H3 and Larry do not come from MiniMax but from the community.</li>
 <li><b>Seed:</b> The starting number for the random noise. The same seed means the same starting point; a different seed gives a different video for the same prompt.</li>
+<li><b>Base model, main model:</b> "Base model" means H3 without a turbo adapter. "Main model" is the part of H3 that computes the video, as opposed to the text encoder and the VAE that converts the result into image and sound.</li>
 <li><b>Text encoder:</b> A separate language model (Qwen3-VL, 27 GB) that turns the prompt into numbers before the video is computed.</li>
 <li><b>int8, pruned:</b> The Comfy-Org files store the weights in 8 instead of 16 bits and replace a large part of the timestep conditioning with a small table. Both save memory but are not exactly the original.</li>
 </ul>
 
 <h2 id="videos">Videos</h2>
-<p>Each group uses the same prompt and seed; only the variant changes. The panda prompt:</p>
+<p>In the first four groups, prompt and seed stay the same and only the variant changes; the last group repeats the same run. The panda prompt:</p>
 <pre>A red panda stepping along a mossy log in a misty forest, soft morning light, cinematic, shallow depth of field.
 
 Audio: quiet forest ambience, distant birdsong, the soft crunch of moss under paws.</pre>
@@ -109,7 +110,7 @@ Audio: quiet forest ambience, distant birdsong, the soft crunch of moss under pa
 <li><b>Jumps</b> (largest change between two frames relative to the typical one): values around 1.1 to 1.3 mean no stutter. With the MiniMax prompt they are 12 to 17 because that prompt specifies cuts between shots.</li>
 <li><b>Loudness:</b> the base model is the quietest (about −39 dB), pi-H3 the loudest (about −22 dB). The prompt asks for "quiet forest ambience".</li>
 <li><b>Speech-like audio:</b> the speech recogniser Whisper hears speech in 3 of the 12 panda videos, once with Larry and twice with pi-H3, and transcribes made-up words such as "Asto-wations are the blade" or "Histoasian". This confirms it: it sounds like speech but contains no words. Whisper found no speech in the base model. In the first 5 s of the MiniMax prompt Whisper did not recognise any speech either.</li>
-<li><b>Watching and listening,</b> pi-H3 looked most similar to the base model, at a quarter of the run time. Apart from these sound fragments the audio was very good, down to the panda's footsteps matching its steps in the picture.</li>
+<li><b>When we watched and listened,</b> pi-H3 looked most similar to the base model, at a quarter of the run time. Apart from these sound fragments the audio was very good, down to the panda's footsteps matching its steps in the picture.</li>
 </ul>
 
 <h2 id="laenger">Longer videos: what would work on this Mac?</h2>

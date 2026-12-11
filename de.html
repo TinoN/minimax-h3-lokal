@@ -68,7 +68,7 @@ h2{scroll-margin-top:4.5rem}
 <h2 id="kurz">Kurzfassung</h2>
 <ul>
 <li>Getestet: das <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">Grundmodell MiniMax H3</a> (in der <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8-Version von Comfy-Org</a>) mit 20 und 28 Schritten sowie die beiden Turbo-Adapter <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik, 4 Schritte) und <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh, 6 Schritte).</li>
-<li>H3 läuft auf einem Mac Studio M1 Max mit 64 GB über ComfyUI. Alle 18 Läufe waren erfolgreich.</li>
+<li>H3 läuft auf einem Mac Studio M1 Max mit 64 GB über ComfyUI. Alle 18 Läufe waren erfolgreich: 16 für den Vergleich, dazu ein Kurztest und ein erster Lauf mit dem alten Ablauf.</li>
 <li>Ein Video mit 864×480, 5 s und Ton dauert mit pi-H3 etwa 19 min, mit Larry etwa 28 min und mit dem Grundmodell 81 bis 112 min.</li>
 <li>Bild und Ton (<a href="#qualitaet">Messwerte</a>): pi-H3 kommt dem Grundmodell in der Helligkeit am nächsten und ist am schärfsten; Larry ist durchgehend etwa ein Viertel dunkler. Das Grundmodell flackert am wenigsten. Sprachähnliche Lautfetzen ohne echte Wörter kamen in unseren Videos nur mit den Turbo-Adaptern vor.</li>
 <li>Auf dem Mac sind zwei Dinge entscheidend: der Startparameter <code>--gpu-only</code> und ein <a href="#ablauf">eigener Schritt zum Kodieren des Prompts</a>.</li>
@@ -80,12 +80,13 @@ h2{scroll-margin-top:4.5rem}
 <li><b>Schritte:</b> Ein Video entsteht aus Rauschen, das das Modell in mehreren Schritten entfernt. Mehr Schritte kosten mehr Zeit.</li>
 <li><b>Turbo-Adapter:</b> Ein kleiner Zusatz zum Modell, nachtrainiert darauf, mit 4 bis 6 statt 20 bis 28 Schritten auszukommen. pi-H3 und Larry stammen nicht von MiniMax, sondern aus der Community.</li>
 <li><b>Seed:</b> Startzahl für das Zufallsrauschen. Gleicher Seed heißt gleicher Ausgangspunkt; ein anderer Seed ergibt ein anderes Video zum selben Prompt.</li>
+<li><b>Grundmodell, Hauptmodell:</b> „Grundmodell“ heißt H3 ohne Turbo-Adapter. „Hauptmodell“ ist der Teil von H3, der das Video berechnet, im Unterschied zum Textencoder und zum VAE, der das Ergebnis in Bild und Ton umwandelt.</li>
 <li><b>Textencoder:</b> Ein eigenes Sprachmodell (Qwen3-VL, 27 GB), das den Prompt in Zahlen übersetzt, bevor das Video berechnet wird.</li>
 <li><b>int8, beschnitten:</b> Die Comfy-Org-Dateien speichern die Gewichte mit 8 Bit statt 16 Bit und ersetzen einen großen Teil der Zeitsteuerung durch eine kleine Tabelle. Beides spart Speicher, ist aber nicht exakt das Original.</li>
 </ul>
 
 <h2 id="videos">Videos</h2>
-<p>Je Gruppe gleicher Prompt und gleicher Seed, nur die Variante wechselt. Der Panda-Prompt:</p>
+<p>In den ersten vier Gruppen bleiben Prompt und Seed gleich, nur die Variante wechselt; die letzte Gruppe wiederholt denselben Lauf. Der Panda-Prompt:</p>
 <pre>A red panda stepping along a mossy log in a misty forest, soft morning light, cinematic, shallow depth of field.
 
 Audio: quiet forest ambience, distant birdsong, the soft crunch of moss under paws.</pre>
