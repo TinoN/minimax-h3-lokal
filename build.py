@@ -134,7 +134,7 @@ TEMPLATE = """<!DOCTYPE html>
 body{{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}}
 main{{max-width:1180px;margin:0 auto;padding:2.5rem 1.25rem 4rem}}
 h1{{font-size:2rem;line-height:1.2;margin:0 0 .4rem}}
-h2{{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line)}}
+h2{{scroll-margin-top:1rem;margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line)}}
 h3{{margin:2rem 0 .5rem}}
 .lead{{color:var(--mute);font-size:1.1rem;margin-top:0}}
 .ai{{display:inline-block;background:#fff3cd;color:#664d03;border-radius:6px;padding:.35rem .7rem;font-size:.9rem;font-weight:600}}
@@ -171,7 +171,7 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <li>Ein Video mit 864×480, 5 s und Ton dauert mit dem Turbo-Adapter pi-H3 etwa 18,5 min, mit dem Grundmodell 80 bis 112 min.</li>
 <li>pi-H3 kommt dem Grundmodell im Aussehen am nächsten. Larry ist schneller als das Grundmodell, aber durchgehend etwa 20 % dunkler.</li>
 <li>Verglichen: das <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">Grundmodell MiniMax H3</a> (als <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8-Version von Comfy-Org</a>) mit 20 und 28 Schritten sowie die Turbo-Adapter <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik) und <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh).</li>
-<li>Zwei Einstellungen sind auf dem Mac entscheidend: <code>--gpu-only</code> und ein eigener Schritt zum Kodieren des Prompts (siehe Fallstricke).</li>
+<li>Zwei Einstellungen sind auf dem Mac entscheidend: <code>--gpu-only</code> und ein <a href="#ablauf">eigener Schritt zum Kodieren des Prompts</a> (siehe <a href="#ablauf">Ablauf</a> und <a href="#fallstricke">Fallstricke</a>).</li>
 </ul>
 
 <h2>Rechenzeit pro Video</h2>
@@ -205,11 +205,11 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 </tbody></table>
 <p>Software: ComfyUI 0.48 mit PyTorch 2.15 (MPS), Python 3.11. Grundmodell nach der offiziellen ComfyUI-Vorlage (Sampler <code>res_multistep</code>, 20 Schritte); 28 Schritte entsprechen dem Standard der diffusers-Pipeline.</p>
 
-<h2>Ablauf: Standard und unsere Konfiguration</h2>
+<h2 id="ablauf">Ablauf: Standard und unsere Konfiguration</h2>
 <p>Auf dem Mac teilen sich Prozessor und Grafik denselben Speicher. Im Standardablauf bleibt der Textencoder geladen, während das Hauptmodell rechnet. Wir kodieren den Prompt deshalb in einem eigenen Workflow, speichern das Ergebnis, entladen den Textencoder und rechnen erst dann.</p>
 {diagram}
 
-<h2>Fallstricke auf dem Mac</h2>
+<h2 id="fallstricke">Fallstricke auf dem Mac</h2>
 <ul>
 <li><b>Textencoder auf dem Prozessor:</b> ComfyUI rechnet den Textencoder auf dem Mac standardmäßig auf dem Prozessor. In int8 dauert ein Prompt dort etwa 100 min, auf der Grafik etwa 8 s. Abhilfe: <code>--gpu-only</code>.</li>
 <li><b>Textencoder bleibt im Speicher:</b> ComfyUI misst die Größe zwischengespeicherter Modelle nur am Arbeitsspeicher des Prozessors. Auf dem Mac liegt alles im gemeinsamen Speicher, daher wird der 27 GB große Textencoder nie freigegeben; mit dem Hauptmodell waren es 59 GB, der Mac lagerte aus, und ein Lauf dauerte 39 statt 28 min. Abhilfe: Prompt in einem eigenen Workflow kodieren und speichern (<code>comfyui-nodes/h3_condcache.py</code>), dann <code>/free</code>, dann rechnen.</li>
