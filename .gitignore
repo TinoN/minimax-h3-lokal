@@ -2,3 +2,4 @@ videos/*.mp4
 __pycache__/
 .DS_Store
 vorschau.html
+vorschau-de.html

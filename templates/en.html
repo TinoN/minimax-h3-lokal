@@ -1,0 +1,118 @@
+<body>
+<main>
+<h1>MiniMax H3 locally on a Mac Studio</h1>
+<p class="lead">Text to video with audio on a Mac Studio M1 Max with 64 GB, without an NVIDIA GPU: what works, how long it takes and what to watch out for.</p>
+<p class="ai">All videos on this page are AI-generated (MiniMax H3).</p>
+<nav class="toc"><a href="#kurz">Summary</a><a href="#begriffe">Terms</a><a href="#videos">Videos</a><a href="#rechenzeit">Run time</a><a href="#qualitaet">Image and audio</a><a href="#laenger">Longer videos</a><a href="#grenzen">Limitations</a><a href="#aufbau">Setup</a><a href="#ablauf">Pipeline</a><a href="#fallstricke">Pitfalls</a><a href="#selbst">Try it yourself</a><a class="lang" href="{other_page}" hreflang="de">Deutsch</a></nav>
+
+{video_note}
+
+<h2 id="kurz">Summary</h2>
+<ul>
+<li>Tested: the <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMax H3 base model</a> (in the <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8 version by Comfy-Org</a>) with 20 and 28 steps, and the two turbo adapters <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik, 4 steps) and <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh, 6 steps).</li>
+<li>H3 runs on a Mac Studio M1 Max with 64 GB via ComfyUI. All {n} runs succeeded.</li>
+<li>A video at 864×480, 5 s with audio takes about 19 min with pi-H3, about 28 min with Larry and 81 to 112 min with the base model.</li>
+<li>Image and audio (<a href="#qualitaet">measurements</a>): pi-H3 comes closest to the base model in brightness and is the sharpest; Larry is consistently about a quarter darker. The base model flickers least. Speech-like sounds without real words occurred in our videos only with the turbo adapters.</li>
+<li>Two things matter on a Mac: the start flag <code>--gpu-only</code> and a <a href="#ablauf">separate step for encoding the prompt</a>.</li>
+</ul>
+
+<h2 id="begriffe">Terms in brief</h2>
+<ul>
+<li><b>ComfyUI:</b> A program in which the processing is assembled from building blocks (nodes) into a chain, a workflow. It is used in the browser or, as here, by script through its API.</li>
+<li><b>Steps:</b> A video is created from noise, which the model removes in several steps. More steps take more time.</li>
+<li><b>Turbo adapter:</b> A small add-on to the model, fine-tuned to need 4 to 6 instead of 20 to 28 steps. pi-H3 and Larry do not come from MiniMax but from the community.</li>
+<li><b>Seed:</b> The starting number for the random noise. The same seed means the same starting point; a different seed gives a different video for the same prompt.</li>
+<li><b>Text encoder:</b> A separate language model (Qwen3-VL, 27 GB) that turns the prompt into numbers before the video is computed.</li>
+<li><b>int8, pruned:</b> The Comfy-Org files store the weights in 8 instead of 16 bits and replace a large part of the timestep conditioning with a small table. Both save memory but are not exactly the original.</li>
+</ul>
+
+<h2 id="videos">Videos</h2>
+<p>Each group uses the same prompt and seed; only the variant changes. The panda prompt:</p>
+<pre>{panda_prompt}</pre>
+<p class="note"><b>About the audio:</b> Some videos contain sounds that resemble speech but are not words; the panda prompt asks for no speech. H3 generates image and audio together and was probably trained on many videos in which people talk. Without a given text, it therefore sometimes fills the audio with such sounds. Real speech can only be expected when the prompt specifies the spoken text. Measurement: <a href="#qualitaet">image and audio</a>.</p>
+{galleries}
+<p>The same seed twice gives almost the same video, but not pixel-identical: on average each pixel differs by 9 out of 255. Possible causes are rounding on the Mac GPU and the <a href="#ablauf">pipeline</a> that changed between the two runs; we did not separate which dominates.</p>
+
+<h2 id="rechenzeit">Run time per video</h2>
+<p>864×480, 124 frames (5 s at 24 fps), with audio. The time includes loading the models, encoding the prompt and decoding the video. Each variant had 4 runs: 3 seeds with the panda prompt and 1 run with MiniMax's example prompt.</p>
+<table><thead><tr><th>Variant</th><th>Mean duration</th><th>Runs</th><th>ComfyUI memory, peak</th></tr></thead><tbody>{timing}</tbody></table>
+<p>Times vary by less than 1 min per variant (the MiniMax prompt takes up to 3 min longer). At this size one step takes about 4 min in all variants; in the short test at 608×352 and 2 s it was 43 s. The base model uses more memory than the turbo variants; we did not investigate why.</p>
+
+<h2 id="qualitaet">Image and audio: measurements</h2>
+<p>Simple metrics, averaged over the three panda videos per variant (script <code>scripts/quality.py</code>, values per video in <code>data/qualitaet.json</code>). They are suitable for comparing the variants with each other, not as an absolute quality judgement.</p>
+<table><thead><tr><th>Variant</th><th>Brightness</th><th>Sharpness</th><th>Motion</th><th>Flicker</th><th>Jumps</th><th>Loudness</th><th>speech-like audio</th></tr></thead><tbody>{quality}</tbody></table>
+<ul>
+<li><b>Brightness</b> (mean of all frames, 0 black to 255 white): Larry is 15 to 19 points below the base model, about a quarter darker, for every seed and for the MiniMax prompt too. pi-H3 is on average 3 points below; 20 and 28 steps are practically identical. Values per video are shown under the videos.</li>
+<li><b>Sharpness</b> (edge strength per frame, higher = more detail): pi-H3 leads, ahead of the base model with 28 and 20 steps; Larry comes last. The differences are moderate. Image noise also counts as detail here.</li>
+<li><b>Motion</b> (mean change from frame to frame): the turbo adapters move slightly more than the base model.</li>
+<li><b>Flicker</b> (brightness fluctuation from frame to frame): the base model is the calmest, Larry flickers the most, about twice as much. At under 1 out of 255, all values are small.</li>
+<li><b>Jumps</b> (largest change between two frames relative to the typical one): values around 1.1 to 1.3 mean no stutter. With the MiniMax prompt they are 12 to 17 because that prompt specifies cuts between shots.</li>
+<li><b>Loudness:</b> the base model is the quietest (about −39 dB), pi-H3 the loudest (about −22 dB). The prompt asks for "quiet forest ambience".</li>
+<li><b>Speech-like audio:</b> the speech recogniser Whisper hears speech in 3 of the 12 panda videos, once with Larry and twice with pi-H3, and transcribes made-up words such as "Asto-wations are the blade" or "Histoasian". This confirms it: it sounds like speech but contains no words. Whisper found no speech in the base model. In the first 5 s of the MiniMax prompt Whisper did not recognise any speech either.</li>
+<li><b>Watching and listening,</b> pi-H3 looked most similar to the base model, at a quarter of the run time. Apart from these sound fragments the audio was very good, down to the panda's footsteps matching its steps in the picture.</li>
+</ul>
+
+<h2 id="laenger">Longer videos: what would work on this Mac?</h2>
+<p>We only measured 5 s videos. For longer videos:</p>
+<ul>
+<li><b>The model:</b> according to ComfyUI, H3 is trained on videos of 5 to 15 s. Longer videos in one piece are outside what it has learned.</li>
+<li><b>Run time</b> grows faster than length: twice the length costs more than twice the time, because every image patch is compared with every other one (attention).</li>
+<li><b>Roughly extrapolated</b> from our two data points (short test and 5 s), with Larry at 864×480: 15 s in one piece about 2 h; 30 s in one piece about 6 to 7 h, and 64 GB are no longer enough for that.</li>
+<li><b>In practice</b> longer videos are assembled from several clips: 30 s from six 5 s clips would take about 3 h with Larry and about 2 h with pi-H3.</li>
+</ul>
+
+<h2 id="grenzen">Limitations: what this measurement does not show</h2>
+<p>The results are a first impression, not a comprehensive comparison. Anyone using them should know four things:</p>
+<ul>
+<li><b>Little material:</b> one Mac, two prompts and four videos per variant. With other subjects, such as people, text in the image or fast motion, the variants may compare differently.</li>
+<li><b>Not the original model:</b> all videos come from the reduced Comfy-Org version (8 bit, pruned). The original at full precision does not fit into 64 GB; it might produce better images.</li>
+<li><b>Quality only approximated:</b> sharpness, flicker, loudness and speech are simple metrics. Whether a video looks coherent, the motion appears natural and the audio fits the picture, we only judged by watching and listening. Others may judge differently.</li>
+<li><b>As of December 2026:</b> models, adapters and ComfyUI are improving constantly. Newer versions may be faster or fix the pitfalls described here.</li>
+</ul>
+
+<h2 id="aufbau">Setup</h2>
+<table><thead><tr><th>Part</th><th>File</th><th>Source</th></tr></thead><tbody>
+<tr><td>Original model (for reference)</td><td>MiniMax H3 at full precision; not used here</td><td><a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMaxAI/MiniMax-H3</a></td></tr>
+<tr><td>Main model (pruned, int8)</td><td><code>minimax_h3_fl2va_pruned_int8_convrot.safetensors</code>, 21 GB</td><td><a href="https://huggingface.co/Comfy-Org/MiniMax-H3">Comfy-Org/MiniMax-H3</a></td></tr>
+<tr><td>Text encoder Qwen3-VL-32B (int8)</td><td><code>qwen3vl_32b_minimax_h3_int8_convrot.safetensors</code>, 27 GB</td><td>Comfy-Org/MiniMax-H3</td></tr>
+<tr><td>Video and audio VAE (conversion to image and sound)</td><td><code>minimax_h3_video_vae_fp16</code>, <code>minimax_h3_audio_vae_fp32</code></td><td>Comfy-Org/MiniMax-H3</td></tr>
+<tr><td>Turbo adapter Larry</td><td><code>minimax_h3_turbo_v4_step600_ema.safetensors</code></td><td><a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">larryvrh/MiniMax-H3-Turbo-Lora</a> with <a href="https://github.com/Larryvrh/ComfyUI-MiniMax-H3-Turbo">ComfyUI node</a></td></tr>
+<tr><td>Turbo adapter pi-H3</td><td>4-step adapter</td><td><a href="https://huggingface.co/Lakonik/pi-H3">Lakonik/pi-H3</a> with <a href="https://github.com/Lakonik/ComfyUI-piFlow">ComfyUI-piFlow</a></td></tr>
+</tbody></table>
+<p>Software: ComfyUI 0.48 with PyTorch 2.15 (MPS), Python 3.11, started with <code>--gpu-only --cache-ram 30</code>. Base model per the official ComfyUI template that MiniMax refers to (sampler <code>res_multistep</code>, 20 steps); 28 steps is the default of MiniMax's diffusers pipeline. Turbo adapters with their authors' settings. The Mac was otherwise largely idle during the measurements.</p>
+<p>We chose 864×480 instead of the 768p used by MiniMax so that a run fits into one night; run time grows strongly with resolution.</p>
+
+<h2 id="ablauf">Pipeline: one workflow or two</h2>
+<p>On a Mac, CPU and GPU share the same memory. With the usual template (one workflow), the text encoder stays loaded while the main model computes. We therefore encode the prompt in a separate workflow, save the result, unload the text encoder and only then compute the video.</p>
+{diagram}
+
+<h2 id="fallstricke">Pitfalls on a Mac</h2>
+<ul>
+<li><b>Text encoder on the CPU:</b> on a Mac, ComfyUI runs the text encoder on the CPU by default. In int8, one prompt would take about 100 min there by our extrapolation. With <code>--gpu-only</code> it runs on the GPU; measured, encoding then took about 45 s including loading.</li>
+<li><b>Text encoder stays in memory:</b> ComfyUI only frees cached models when they occupy CPU memory. With <code>--gpu-only</code> the text encoder sits on the GPU and is therefore not freed, even though on a Mac it is the same memory. Fix: the <a href="#ablauf">two-stage pipeline</a> with <code>comfyui-nodes/h3_condcache.py</code>.</li>
+<li><b>GGUF files:</b> the GGUF files by unsloth are built for stable-diffusion.cpp and do not load with ComfyUI-GGUF (tested). The same should apply to those by leejet, judging by their structure (not tested).</li>
+<li><b>Larry on pruned models:</b> Larry was trained on the full model. On the pruned model it only takes full effect through its own ComfyUI node.</li>
+<li><b>pi-H3:</b> the adapter only works with pruned models. Lakonik's template also contains the node <code>BlockSparseAttention</code>, which saves time by computing only part of the attention. Its fast variants only run on NVIDIA GPUs, and according to Lakonik the remaining variant degrades the image. We therefore ran pi-H3 without this node, with regular attention; the times above apply to that.</li>
+</ul>
+
+<h2 id="selbst">Try it yourself</h2>
+<p>Everything is in the repository <a href="https://github.com/TinoN/minimax-h3-lokal">github.com/TinoN/minimax-h3-lokal</a>: <code>git clone https://github.com/TinoN/minimax-h3-lokal.git</code></p>
+<ul>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/download.sh"><code>scripts/download.sh</code></a>: downloads the files and checks SHA-256.</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/comfy.sh"><code>scripts/comfy.sh</code></a>: starts ComfyUI with <code>--gpu-only --cache-ram 30</code>, on localhost only.</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/comfyui-nodes/h3_condcache.py"><code>comfyui-nodes/h3_condcache.py</code></a>: copy into <code>ComfyUI/custom_nodes/</code>; required for the two-stage pipeline.</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/run.py"><code>scripts/run.py</code></a>: one run via the ComfyUI API (<code>--mode base|larry|pi</code>), measures time, memory and swap.</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/run_all.sh"><code>scripts/run_all.sh</code></a>: the whole measurement series.</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/workflows"><code>workflows/</code></a>: workflows to import into ComfyUI (single workflow, without the two-stage pipeline).</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/blob/main/scripts/quality.py"><code>scripts/quality.py</code></a>: measures sharpness, smoothness and audio (requires <code>faster-whisper</code>).</li>
+<li><a href="https://github.com/TinoN/minimax-h3-lokal/tree/main/data"><code>data/</code></a>: all measurements.</li>
+</ul>
+<p>The scripts and comments in the repository are in German.</p>
+
+<footer>
+<p>MiniMax H3 is licensed under the MiniMax H3 Community License Agreement, Copyright © 2026 MiniMax. All Rights Reserved. This repository contains no model files. MiniMax H3 was used with MiniMax's authorisation.</p>
+<p>All videos and still frames shown are machine-generated.</p>
+</footer>
+</main>
+</body>
+</html>
