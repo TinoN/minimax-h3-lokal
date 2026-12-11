@@ -9,11 +9,23 @@ import json
 import os
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import diagram  # noqa: E402
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SHOW_VIDEOS = "--videos" in sys.argv
 
 MODE = {"pi": "pi-H3, 4 Schritte", "larry": "Larry, 6 Schritte", "base20": "Grundmodell, 20 Schritte", "base28": "Grundmodell, 28 Schritte"}
 ORDER = ["pi", "larry", "base20", "base28"]
+URL = {"base": "https://huggingface.co/MiniMaxAI/MiniMax-H3", "comfy": "https://huggingface.co/Comfy-Org/MiniMax-H3",
+       "larry": "https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora", "pi": "https://huggingface.co/Lakonik/pi-H3"}
+
+
+def mode_link(v):
+    """Variante mit Link auf Modell bzw. Adapter."""
+    name, rest = MODE[v].split(", ")
+    key = "base" if v.startswith("base") else v
+    return f"<a href='{URL[key]}'>{html.escape(name)}</a>, {html.escape(rest)}"
 PANDA = ("A red panda stepping along a mossy log in a misty forest, soft morning light, cinematic, shallow depth of field.\n\n"
          "Audio: quiet forest ambience, distant birdsong, the soft crunch of moss under paws.")
 MINIMAX_PROMPT_URL = "https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/scripts/readme/reproducible-768p-t2va-request.sh"
@@ -50,7 +62,7 @@ def video_cell(d, hell):
         note = " · erster Lauf, Speicher ausgelagert"
     if d["prefix"].endswith("_wdh"):
         note = " · Wiederholung"
-    cap = f"<b>{esc(MODE[variant(d)])}</b><br>{de(d['seconds'] / 60)} min · Helligkeit {de(hell.get(d['prefix'], '-'))}{note}"
+    cap = f"<b>{mode_link(variant(d))}</b><br>{de(d['seconds'] / 60)} min · Helligkeit {de(hell.get(d['prefix'], '-'))}{note}"
     if SHOW_VIDEOS and os.path.exists(os.path.join(ROOT, "videos", fn)):
         media = f"<video controls preload='metadata' src='videos/{esc(fn)}'></video>"
     else:
@@ -73,7 +85,7 @@ def main():
     full = [d for p, d in runs.items() if d["width"] == 864]
     by = {v: [d for d in full if variant(d) == v and d["prefix"] != "panda_larry6_s42"] for v in ORDER}
     timing = "".join(
-        f"<tr><td>{esc(MODE[v])}</td><td>{de(mean([d['seconds'] for d in by[v]]) / 60)} min</td>"
+        f"<tr><td>{mode_link(v)}</td><td>{de(mean([d['seconds'] for d in by[v]]) / 60)} min</td>"
         f"<td>{len(by[v])}</td><td>{max(d.get('peak_footprint_gb', 0) for d in by[v]):.0f} GB</td></tr>"
         for v in ORDER)
     seeds = [("Seed 42", "s42"), ("Seed 43", "s43"), ("Seed 44", "s44"), ("MiniMax-Prompt", "s0")]
@@ -84,7 +96,7 @@ def main():
         for _, s in seeds:
             p = f"{'minimax' if s == 's0' else 'panda'}_{pre[v]}_{s}" + ("_wdh" if v == "larry" and s == "s42" else "")
             cells += f"<td>{de(hell.get(p, '-'))}</td>"
-        bright_rows += f"<tr><td>{esc(MODE[v])}</td>{cells}</tr>"
+        bright_rows += f"<tr><td>{mode_link(v)}</td>{cells}</tr>"
 
     panda_prompt = f"<pre>{esc(PANDA)}</pre>"
     mm_prompt = (f"<p>Der Beispielprompt von MiniMax (etwa 2.500 Zeichen, Szene mit Raumschiff und gesprochenem Text) steht im "
@@ -100,7 +112,7 @@ def main():
                  + gallery(runs, hell, "MiniMax-Beispielprompt, Seed 0", ps("minimax", "s0"), mm_prompt)
                  + gallery(runs, hell, "Gleicher Seed zweimal: Larry, Seed 42", ["panda_larry6_s42", "panda_larry6_s42_wdh"], panda_prompt))
 
-    page = TEMPLATE.format(timing=timing, bright=bright_rows, galleries=galleries,
+    page = TEMPLATE.format(diagram=diagram.svg(), diagram_css=diagram.CSS.replace('{', '{{').replace('}', '}}').format(), timing=timing, bright=bright_rows, galleries=galleries,
                            n=len(runs), video_note="" if SHOW_VIDEOS else VIDEO_NOTE)
     open(os.path.join(ROOT, "index.html"), "w").write(page)
     print(f"index.html geschrieben, {len(runs)} Läufe, Videos {'eingebunden' if SHOW_VIDEOS else 'als Platzhalter'}")
@@ -144,7 +156,7 @@ code{{background:var(--soft);padding:.1rem .3rem;border-radius:4px}}
 a{{color:var(--acc)}}
 ul{{padding-left:1.2rem}}
 footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid var(--line);padding-top:1rem}}
-</style>
+{diagram_css}</style>
 </head>
 <body>
 <main>
@@ -158,6 +170,7 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <li>MiniMax H3 läuft auf einem Mac Studio M1 Max mit 64 GB über ComfyUI, mit den int8-Dateien von Comfy-Org. Alle {n} Läufe waren erfolgreich.</li>
 <li>Ein Video mit 864×480, 5 s und Ton dauert mit dem Turbo-Adapter pi-H3 etwa 18,5 min, mit dem Grundmodell 80 bis 112 min.</li>
 <li>pi-H3 kommt dem Grundmodell im Aussehen am nächsten. Larry ist schneller als das Grundmodell, aber durchgehend etwa 20 % dunkler.</li>
+<li>Verglichen: das <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">Grundmodell MiniMax H3</a> (als <a href="https://huggingface.co/Comfy-Org/MiniMax-H3">int8-Version von Comfy-Org</a>) mit 20 und 28 Schritten sowie die Turbo-Adapter <a href="https://huggingface.co/Lakonik/pi-H3">pi-H3</a> (Lakonik) und <a href="https://huggingface.co/larryvrh/MiniMax-H3-Turbo-Lora">Larry</a> (larryvrh).</li>
 <li>Zwei Einstellungen sind auf dem Mac entscheidend: <code>--gpu-only</code> und ein eigener Schritt zum Kodieren des Prompts (siehe Fallstricke).</li>
 </ul>
 
@@ -182,6 +195,7 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 
 <h2>Aufbau</h2>
 <table><thead><tr><th>Teil</th><th>Datei</th><th>Quelle</th></tr></thead><tbody>
+<tr><td>Original-Modell (Referenz)</td><td>MiniMax H3, volle Genauigkeit</td><td><a href="https://huggingface.co/MiniMaxAI/MiniMax-H3">MiniMaxAI/MiniMax-H3</a></td></tr>
 <tr><td>Hauptmodell (beschnitten, int8)</td><td><code>minimax_h3_fl2va_pruned_int8_convrot.safetensors</code>, 21 GB</td><td><a href="https://huggingface.co/Comfy-Org/MiniMax-H3">Comfy-Org/MiniMax-H3</a></td></tr>
 <tr><td>Textencoder Qwen3-VL-32B (int8)</td><td><code>qwen3vl_32b_minimax_h3_int8_convrot.safetensors</code>, 27 GB</td><td>Comfy-Org/MiniMax-H3</td></tr>
 <tr><td>Video- und Audio-VAE</td><td><code>minimax_h3_video_vae_fp16</code>, <code>minimax_h3_audio_vae_fp32</code></td><td>Comfy-Org/MiniMax-H3</td></tr>
@@ -189,6 +203,10 @@ footer{{margin-top:3rem;color:var(--mute);font-size:.88rem;border-top:1px solid 
 <tr><td>Turbo-Adapter pi-H3</td><td>4-Schritt-Adapter</td><td><a href="https://huggingface.co/Lakonik/pi-H3">Lakonik/pi-H3</a> mit <a href="https://github.com/Lakonik/ComfyUI-piFlow">ComfyUI-piFlow</a></td></tr>
 </tbody></table>
 <p>Software: ComfyUI 0.48 mit PyTorch 2.15 (MPS), Python 3.11. Grundmodell nach der offiziellen ComfyUI-Vorlage (Sampler <code>res_multistep</code>, 20 Schritte); 28 Schritte entsprechen dem Standard der diffusers-Pipeline.</p>
+
+<h2>Ablauf: Standard und unsere Konfiguration</h2>
+<p>Auf dem Mac teilen sich Prozessor und Grafik denselben Speicher. Im Standardablauf bleibt der Textencoder geladen, während das Hauptmodell rechnet. Wir kodieren den Prompt deshalb in einem eigenen Workflow, speichern das Ergebnis, entladen den Textencoder und rechnen erst dann.</p>
+{diagram}
 
 <h2>Fallstricke auf dem Mac</h2>
 <ul>
